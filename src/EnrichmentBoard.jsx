@@ -735,6 +735,8 @@ function FeedbackView() {
 
 /* ---------------- dates ---------------- */
 const parseISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const isoOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+const spanDates = (e) => { if (!e.end) return [e.start]; const out = []; let d = parseISO(e.start); const end = parseISO(e.end); while (d <= end) { out.push(isoOf(d)); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1); } return out; };
 const fmtDate = (s) => parseISO(s).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const todayMid = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
 const daysUntil = (s) => Math.round((parseISO(s) - todayMid()) / 86400000);
@@ -760,9 +762,18 @@ function DatesView({ season }) {
   })();
   const [idx, setIdx] = useState(start);
   const s = list[idx];
-  const events = (s.flags || []).filter((f) => f.type === "event").sort((a, b) => (a.weekOf || "").localeCompare(b.weekOf || ""));
-  const noClass = (s.flags || []).filter((f) => f.type === "noclass").sort((a, b) => (a.weekOf || "").localeCompare(b.weekOf || ""));
-  const flagDate = (f) => (f.dates && f.dates.length ? f.dates.map(fmtDate).join(", ") : f.weekOf ? `week of ${fmtDate(f.weekOf)}` : "");
+  const cal = SEASON_DATES.calendar;
+  const isMusic = s.kind === "music";
+  const actDates = isMusic ? [] : (cal.activity[s.name] || []);
+  const actSet = new Set(actDates);
+  const range = isMusic ? ["2026-09-01", "2027-06-30"] : (actDates.length ? [actDates[0], actDates[actDates.length - 1]] : ["", ""]);
+  const inRange = (d) => d >= range[0] && d <= range[1];
+  const ptsa = (cal.ptsa || []).filter((e) => inRange(e.start) || (e.end && inRange(e.end))).sort((a, b) => a.start.localeCompare(b.start));
+  const clashOf = (e) => spanDates(e).some((d) => actSet.has(d));
+  const noClass = (cal.noSchool || []).filter(inRange).sort();
+  const typeBadge = { family: "bg-fuchsia-100 text-fuchsia-700", meeting: "bg-slate-100 text-slate-600", coffee: "bg-amber-100 text-amber-700", school: "bg-sky-100 text-sky-700", week: "bg-indigo-100 text-indigo-700" };
+  const evDate = (e) => (e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : fmtDate(e.start));
+  const clashCount = ptsa.filter(clashOf).length;
 
   return (
     <div className="space-y-4">
@@ -792,7 +803,7 @@ function DatesView({ season }) {
 
       {s.sessionsPerDay && Object.keys(s.sessionsPerDay).length > 0 && (
         <div className={CARD + " p-4"}>
-          <SectionHead icon={Clock} title="Sessions per day" hint={`How many times each weekday actually meets across the ${s.weeks || ""}-week session, after no-class days.`} />
+          <SectionHead icon={Clock} title="Sessions per day" hint={`How many times each weekday meets across the ${s.weeks || ""}-week session. Enrichment runs Mon/Tue/Thu/Fri — no Wednesday.`} />
           <div className="flex flex-wrap gap-2">
             {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => (
               <span key={d} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600"><span className="font-semibold text-slate-800">{d}</span> · {s.sessionsPerDay[d] ?? "—"} wk</span>
@@ -803,24 +814,32 @@ function DatesView({ season }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={CARD + " p-4"}>
-          <SectionHead icon={AlertTriangle} title="After-school events" hint="School events that could clash with enrichment classes." />
-          {events.length === 0 ? <p className="text-sm text-slate-400">None flagged this season.</p> : (
+          <SectionHead icon={AlertTriangle} title="PTSA events" hint={clashCount > 0 ? `${clashCount} share a day with enrichment classes (highlighted) — check timing and room use.` : "From the Horace Mann PTSA calendar, within this season."} />
+          {ptsa.length === 0 ? <p className="text-sm text-slate-400">No PTSA events in this window.</p> : (
             <ul className="space-y-1.5">
-              {events.map((f, i) => (
-                <li key={i} className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                  <AlertTriangle size={14} className="mt-0.5 shrink-0" /><span><span className="font-medium">{f.note}</span>{flagDate(f) && <span className="text-amber-600"> — {flagDate(f)}</span>}</span>
-                </li>
-              ))}
+              {ptsa.map((e, i) => {
+                const clash = clashOf(e);
+                return (
+                  <li key={i} className={`rounded-xl border px-3 py-2 text-sm ${clash ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"}`}>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium text-slate-800">{e.label}</span>
+                      <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${typeBadge[e.type] || "bg-slate-100 text-slate-600"}`}>{e.type}</span>
+                      {clash && <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">same day as classes</span>}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-500">{evDate(e)}{e.time ? ` · ${e.time}` : ""}</div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
         <div className={CARD + " p-4"}>
-          <SectionHead icon={CalendarDays} title="No-class days" hint="Days classes won't meet — holidays, breaks, and buffer weeks." />
-          {noClass.length === 0 ? <p className="text-sm text-slate-400">None flagged this season.</p> : (
+          <SectionHead icon={CalendarDays} title="No-class days" hint="District no-school days that fall within this season." />
+          {noClass.length === 0 ? <p className="text-sm text-slate-400">None in this window.</p> : (
             <ul className="space-y-1.5">
-              {noClass.map((f, i) => (
-                <li key={i} className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-                  <X size={14} className="mt-0.5 shrink-0 text-slate-400" /><span><span className="font-medium text-slate-700">{f.note}</span>{flagDate(f) && <span className="text-slate-400"> — {flagDate(f)}</span>}</span>
+              {noClass.map((d, i) => (
+                <li key={i} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                  <X size={14} className="shrink-0 text-slate-400" /><span className="font-medium text-slate-700">{(cal.noSchoolLabels && cal.noSchoolLabels[d]) || "No school"}</span><span className="text-slate-400">— {fmtDate(d)}</span>
                 </li>
               ))}
             </ul>
@@ -895,8 +914,11 @@ function CalendarView() {
   const mkColor = { principal: "bg-rose-500", facilitron: "bg-sky-500", rosters: "bg-red-600", open: "bg-emerald-500", close: "bg-emerald-600" };
   const seasonOf = {}; cal.seasons.forEach((s) => (cal.activity[s] || []).forEach((d) => { seasonOf[d] = s; }));
   const noSchool = new Set(cal.noSchool);
-  const evByDate = {}; cal.events.forEach((e) => { (evByDate[e.date] = evByDate[e.date] || []).push(e.label); });
   const mkByDate = {}; cal.markers.forEach((m) => { (mkByDate[m.date] = mkByDate[m.date] || []).push(m); });
+  const ptsaByDate = {}; (cal.ptsa || []).forEach((e) => spanDates(e).forEach((d) => { (ptsaByDate[d] = ptsaByDate[d] || []).push(e); }));
+  const spacey = (t) => t === "family" || t === "week";
+  const dow = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parseISO(iso).getDay()];
+  const clashes = (cal.ptsa || []).filter((e) => spacey(e.type) && spanDates(e).some((d) => seasonOf[d])).sort((a, b) => a.start.localeCompare(b.start));
 
   const [fy, fm] = cal.monthsFrom.split("-").map(Number);
   const [ty, tm] = cal.monthsTo.split("-").map(Number);
@@ -908,7 +930,7 @@ function CalendarView() {
   return (
     <div className="space-y-4">
       <div className={CARD + " p-4"}>
-        <SectionHead icon={CalendarDays} title="School-year calendar" hint="Each season's activity days over 2026–27, with no-school days and key deadlines." />
+        <SectionHead icon={CalendarDays} title="School-year calendar" hint="Activity days by season (Mon/Tue/Thu/Fri — no Wednesday enrichment on early-release days), with no-school days, PTSA events, and key deadlines." />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
           <CalSwatch swatch="bg-amber-300" label="Fall 2026" />
           <CalSwatch swatch="bg-yellow-100" label="Winter 2027" />
@@ -918,7 +940,8 @@ function CalendarView() {
           <CalDot c="bg-sky-500" label="Facilitron" />
           <CalDot c="bg-red-600" label="Rosters" />
           <CalDot c="bg-emerald-500" label="Enrollment" />
-          <CalDot c="bg-orange-500" label="After-school event" />
+          <CalDot c="bg-fuchsia-500" label="PTSA event" />
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded ring-2 ring-red-400" />Clash with class day</span>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -937,14 +960,15 @@ function CalendarView() {
                   const iso = `${Y}-${pad(M)}-${pad(d)}`;
                   const s = seasonOf[iso];
                   const cls = s ? seasonColor[s] : noSchool.has(iso) ? "bg-slate-200 text-slate-400" : "text-slate-600";
-                  const mks = mkByDate[iso] || []; const evs = evByDate[iso] || [];
-                  const tip = [...mks.map((x) => x.label), ...evs].join(" • ") || undefined;
+                  const mks = mkByDate[iso] || []; const pts = ptsaByDate[iso] || [];
+                  const clash = !!s && pts.some((e) => spacey(e.type));
+                  const tip = [...mks.map((x) => x.label), ...pts.map((e) => e.label + (e.time ? ` (${e.time})` : ""))].join(" • ") || undefined;
                   return (
-                    <div key={i} title={tip} className={`flex h-9 flex-col items-center rounded ${cls}`}>
+                    <div key={i} title={tip} className={`flex h-9 flex-col items-center rounded ${cls} ${clash ? "ring-2 ring-red-400" : ""}`}>
                       <span className="mt-1 font-medium leading-none" style={{ fontSize: 11 }}>{d}</span>
                       <span className="mb-1 mt-auto flex gap-0.5">
                         {mks.map((mm, j) => <span key={"m" + j} className={`h-1.5 w-1.5 rounded-full ${mkColor[mm.kind] || "bg-slate-500"}`} />)}
-                        {evs.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />}
+                        {pts.length > 0 && <span className={`h-1.5 w-1.5 rounded-full ${pts.some((e) => spacey(e.type)) ? "bg-fuchsia-500" : "bg-fuchsia-300"}`} />}
                       </span>
                     </div>
                   );
@@ -953,6 +977,25 @@ function CalendarView() {
             </div>
           );
         })}
+      </div>
+
+      <div className={CARD + " p-4"}>
+        <SectionHead icon={AlertTriangle} title="Potential clashes" hint="PTSA family events and week-long events that land on an enrichment class day — worth checking room use and timing." />
+        {clashes.length === 0 ? <p className="text-sm text-slate-400">No clashes found.</p> : (
+          <ul className="space-y-1.5">
+            {clashes.map((e, i) => {
+              const days = spanDates(e).filter((d) => seasonOf[d]);
+              const seasons = [...new Set(days.map((d) => seasonOf[d]))].join(", ");
+              return (
+                <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm">
+                  <span className="font-medium text-slate-800">{e.label}</span>
+                  <span className="text-slate-500">{e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : `${dow(e.start)} ${fmtDate(e.start)}`}{e.time ? ` · ${e.time}` : ""}</span>
+                  <span className="ml-auto rounded bg-white px-1.5 py-0.5 text-xs font-medium text-red-700">{seasons} class day</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </div>
   );

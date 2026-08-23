@@ -1,5 +1,6 @@
-// School-year dates parsed from the 2026–27 planning + music calendars, plus a day-by-day
-// calendar map (season activity days, no-school days, milestone markers). No personal data.
+// School-year dates. Activity days derived from the hand-colored Mann calendar (Mon/Tue/Thu/Fri;
+// no Wednesday enrichment on early-release days). PTSA events from the Horace Mann PTSA calendar;
+// no-school days from the LWSD district calendar. No personal data.
 export const SEASON_DATES = {
   "enrichment": [
     {
@@ -37,10 +38,10 @@ export const SEASON_DATES = {
       ],
       "sessionsPerDay": {
         "Mon": 10,
-        "Tue": 9,
-        "Wed": 10,
+        "Tue": 10,
+        "Wed": 0,
         "Thu": 10,
-        "Fri": 10
+        "Fri": 9
       },
       "flags": [
         {
@@ -99,11 +100,11 @@ export const SEASON_DATES = {
         }
       ],
       "sessionsPerDay": {
-        "Mon": 10,
-        "Tue": 11,
-        "Wed": 12,
-        "Thu": 9,
-        "Fri": 8
+        "Mon": 9,
+        "Tue": 10,
+        "Wed": 0,
+        "Thu": 11,
+        "Fri": 10
       },
       "flags": [
         {
@@ -135,28 +136,12 @@ export const SEASON_DATES = {
           "weekOf": "2027-02-15"
         },
         {
-          "type": "event",
-          "note": "Science Fair (2/25)?",
-          "dates": [
-            "2027-02-25"
-          ],
-          "weekOf": "2027-02-22"
-        },
-        {
           "type": "noclass",
           "note": "No School Leap Day (3/12)",
           "dates": [
             "2027-03-12"
           ],
           "weekOf": "2027-03-08"
-        },
-        {
-          "type": "event",
-          "note": "Dance Night 3/19 ?",
-          "dates": [
-            "2027-03-19"
-          ],
-          "weekOf": "2027-03-15"
         }
       ]
     },
@@ -196,19 +181,11 @@ export const SEASON_DATES = {
       "sessionsPerDay": {
         "Mon": 6,
         "Tue": 6,
-        "Wed": 7,
-        "Thu": 6,
+        "Wed": 0,
+        "Thu": 7,
         "Fri": 6
       },
       "flags": [
-        {
-          "type": "event",
-          "note": "Art Night 4/29?",
-          "dates": [
-            "2027-04-29"
-          ],
-          "weekOf": "2027-04-26"
-        },
         {
           "type": "noclass",
           "note": "5/28 Leap Day",
@@ -335,31 +312,25 @@ export const SEASON_DATES = {
       "Fall 2026": [
         "2026-09-28",
         "2026-09-29",
-        "2026-09-30",
         "2026-10-01",
         "2026-10-02",
         "2026-10-05",
         "2026-10-06",
-        "2026-10-07",
         "2026-10-08",
         "2026-10-09",
         "2026-10-12",
         "2026-10-13",
-        "2026-10-14",
         "2026-10-15",
         "2026-10-19",
         "2026-10-20",
-        "2026-10-21",
         "2026-10-22",
         "2026-10-23",
         "2026-10-26",
         "2026-10-27",
-        "2026-10-28",
         "2026-10-29",
         "2026-10-30",
         "2026-11-02",
         "2026-11-03",
-        "2026-11-04",
         "2026-11-05",
         "2026-11-06",
         "2026-11-09",
@@ -368,104 +339,83 @@ export const SEASON_DATES = {
         "2026-11-13",
         "2026-11-16",
         "2026-11-17",
-        "2026-11-18",
         "2026-11-19",
         "2026-11-20",
         "2026-11-30",
         "2026-12-01",
-        "2026-12-02",
         "2026-12-03",
         "2026-12-04",
         "2026-12-07",
         "2026-12-08",
-        "2026-12-09",
         "2026-12-10",
         "2026-12-11"
       ],
       "Winter 2027": [
         "2027-01-11",
         "2027-01-12",
-        "2027-01-13",
         "2027-01-14",
         "2027-01-15",
         "2027-01-19",
-        "2027-01-20",
         "2027-01-21",
         "2027-01-22",
         "2027-01-25",
         "2027-01-26",
-        "2027-01-27",
         "2027-01-28",
         "2027-01-29",
         "2027-02-01",
         "2027-02-02",
-        "2027-02-03",
         "2027-02-04",
         "2027-02-05",
-        "2027-02-17",
         "2027-02-18",
         "2027-02-19",
         "2027-02-22",
         "2027-02-23",
-        "2027-02-24",
         "2027-02-25",
         "2027-02-26",
         "2027-03-01",
         "2027-03-02",
-        "2027-03-03",
         "2027-03-04",
         "2027-03-05",
         "2027-03-08",
         "2027-03-09",
-        "2027-03-10",
         "2027-03-11",
         "2027-03-15",
         "2027-03-16",
-        "2027-03-17",
         "2027-03-18",
         "2027-03-19",
         "2027-03-22",
         "2027-03-23",
-        "2027-03-24",
         "2027-03-25",
         "2027-03-26",
         "2027-03-29",
         "2027-03-30",
-        "2027-03-31",
         "2027-04-01",
         "2027-04-02"
       ],
       "Spring 2027": [
         "2027-04-19",
         "2027-04-20",
-        "2027-04-21",
         "2027-04-22",
         "2027-04-23",
         "2027-04-26",
         "2027-04-27",
-        "2027-04-28",
         "2027-04-29",
         "2027-04-30",
         "2027-05-03",
         "2027-05-04",
-        "2027-05-05",
         "2027-05-06",
         "2027-05-07",
         "2027-05-10",
         "2027-05-11",
-        "2027-05-12",
         "2027-05-13",
         "2027-05-14",
         "2027-05-17",
         "2027-05-18",
-        "2027-05-19",
         "2027-05-20",
         "2027-05-21",
         "2027-05-24",
         "2027-05-25",
-        "2027-05-26",
         "2027-05-27",
-        "2027-06-02",
         "2027-06-03",
         "2027-06-04"
       ]
@@ -500,23 +450,7 @@ export const SEASON_DATES = {
       "2027-05-31",
       "2027-06-18"
     ],
-    "events": [
-      {
-        "date": "2027-02-25",
-        "label": "Science Fair (2/25)?",
-        "season": "Winter 2027"
-      },
-      {
-        "date": "2027-03-19",
-        "label": "Dance Night 3/19 ?",
-        "season": "Winter 2027"
-      },
-      {
-        "date": "2027-04-29",
-        "label": "Art Night 4/29?",
-        "season": "Spring 2027"
-      }
-    ],
+    "events": [],
     "markers": [
       {
         "date": "2026-08-26",
@@ -608,6 +542,181 @@ export const SEASON_DATES = {
         "season": "Spring 2027",
         "kind": "rosters"
       }
-    ]
+    ],
+    "ptsa": [
+      {
+        "start": "2026-08-27",
+        "label": "Colt Corral Welcome Back Event",
+        "time": "1:00–2:30 PM",
+        "type": "family"
+      },
+      {
+        "start": "2026-09-08",
+        "label": "PTSA Welcome Back Coffee",
+        "time": "9:30 AM",
+        "type": "coffee"
+      },
+      {
+        "start": "2026-09-17",
+        "label": "Bike Derby & Ice Cream Social",
+        "time": "6:30–8:00 PM",
+        "type": "family"
+      },
+      {
+        "start": "2026-09-22",
+        "label": "Picture Day",
+        "type": "school"
+      },
+      {
+        "start": "2026-09-24",
+        "label": "Art Docent / Volunteer Training Night",
+        "time": "6:00–7:00 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2026-10-15",
+        "label": "Curriculum Night & PTSA Meeting",
+        "time": "5:30–7:30 PM",
+        "type": "family"
+      },
+      {
+        "start": "2026-11-04",
+        "label": "PTSA Caregiver Coffee",
+        "time": "9:30 AM",
+        "type": "coffee"
+      },
+      {
+        "start": "2026-11-12",
+        "label": "PTSA General Meeting",
+        "time": "6:30–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2026-11-30",
+        "end": "2026-12-04",
+        "label": "PTSA Book Fair",
+        "type": "week"
+      },
+      {
+        "start": "2026-12-03",
+        "label": "Book Fair Family Night Potluck",
+        "time": "5:30 PM",
+        "type": "family"
+      },
+      {
+        "start": "2026-12-10",
+        "label": "PTSA Board Meeting",
+        "time": "6:00–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-01-13",
+        "label": "PTSA Caregiver Coffee",
+        "time": "9:30 AM",
+        "type": "coffee"
+      },
+      {
+        "start": "2027-01-21",
+        "label": "PTSA General Meeting",
+        "time": "6:30–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-02-18",
+        "label": "PTSA Board Meeting",
+        "time": "6:00–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-03-10",
+        "label": "PTSA Caregiver Coffee",
+        "time": "9:30 AM",
+        "type": "coffee"
+      },
+      {
+        "start": "2027-03-18",
+        "label": "PTSA General Meeting",
+        "time": "6:30–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-03-22",
+        "end": "2027-03-26",
+        "label": "PTSA Dance Week",
+        "type": "week"
+      },
+      {
+        "start": "2027-03-26",
+        "label": "Horace Mann Dance",
+        "time": "6:30–8:00 PM",
+        "type": "family"
+      },
+      {
+        "start": "2027-04-22",
+        "label": "PTSA Board Meeting",
+        "time": "6:00–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-04-29",
+        "label": "PTSA Art Night",
+        "time": "6:00–8:00 PM",
+        "type": "family"
+      },
+      {
+        "start": "2027-05-03",
+        "end": "2027-05-07",
+        "label": "Staff Appreciation Week",
+        "type": "week"
+      },
+      {
+        "start": "2027-05-20",
+        "label": "PTSA General Meeting",
+        "time": "6:30–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-06-03",
+        "label": "PTSA Board Meeting",
+        "time": "6:00–7:30 PM",
+        "type": "meeting"
+      },
+      {
+        "start": "2027-06-11",
+        "label": "Colt Family Fun Night",
+        "time": "6:00–8:00 PM",
+        "type": "family"
+      }
+    ],
+    "noSchoolLabels": {
+      "2026-09-07": "Labor Day",
+      "2026-10-16": "LEAP Day",
+      "2026-11-11": "Veterans Day",
+      "2026-11-26": "Thanksgiving",
+      "2026-11-27": "Thanksgiving",
+      "2027-01-18": "MLK Jr. Day",
+      "2027-02-11": "Mid-Winter Break",
+      "2027-02-12": "Mid-Winter Break",
+      "2027-02-15": "Presidents Day",
+      "2027-03-12": "LEAP Day",
+      "2027-05-28": "LEAP Day",
+      "2027-05-31": "Memorial Day",
+      "2027-06-18": "Juneteenth",
+      "2026-12-21": "Winter Break",
+      "2026-12-22": "Winter Break",
+      "2026-12-23": "Winter Break",
+      "2026-12-24": "Winter Break",
+      "2026-12-25": "Winter Break",
+      "2026-12-28": "Winter Break",
+      "2026-12-29": "Winter Break",
+      "2026-12-30": "Winter Break",
+      "2026-12-31": "Winter Break",
+      "2027-01-01": "Winter Break",
+      "2027-04-12": "Spring Break",
+      "2027-04-13": "Spring Break",
+      "2027-04-14": "Spring Break",
+      "2027-04-15": "Spring Break",
+      "2027-04-16": "Spring Break"
+    }
   }
 };
