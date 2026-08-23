@@ -1,6 +1,5 @@
-// School-year dates. Activity days derived from the hand-colored Mann calendar (Mon/Tue/Thu/Fri;
-// no Wednesday enrichment on early-release days). PTSA events from the Horace Mann PTSA calendar;
-// no-school days from the LWSD district calendar. No personal data.
+// School-year dates. Activity days + milestone marks (Meet w/ Principal, Facilitron, Rosters) read
+// from the hand-colored Mann calendar. PTSA events from the PTSA calendar; no-school from LWSD. No personal data.
 export const SEASON_DATES = {
   "enrichment": [
     {
@@ -8,16 +7,16 @@ export const SEASON_DATES = {
       "weeks": 12,
       "milestones": [
         {
-          "label": "Proposal to principal",
-          "date": "2026-08-26"
-        },
-        {
-          "label": "Building requests made",
-          "date": "2026-09-02"
-        },
-        {
           "label": "Enrollment opens",
           "date": "2026-09-06"
+        },
+        {
+          "label": "Meet w/ principal",
+          "date": "2026-09-16"
+        },
+        {
+          "label": "Facilitron (building request)",
+          "date": "2026-09-18"
         },
         {
           "label": "Enrollment closes",
@@ -71,16 +70,16 @@ export const SEASON_DATES = {
       "weeks": 12,
       "milestones": [
         {
-          "label": "Proposal to principal",
-          "date": "2026-12-07"
-        },
-        {
-          "label": "Building requests made",
-          "date": "2026-12-09"
-        },
-        {
           "label": "Enrollment opens",
           "date": "2026-12-14"
+        },
+        {
+          "label": "Meet w/ principal",
+          "date": "2026-12-16"
+        },
+        {
+          "label": "Facilitron (building request)",
+          "date": "2026-12-18"
         },
         {
           "label": "Enrollment closes",
@@ -150,14 +149,6 @@ export const SEASON_DATES = {
       "weeks": 7,
       "milestones": [
         {
-          "label": "Proposal to principal",
-          "date": "2027-03-08"
-        },
-        {
-          "label": "Building requests made",
-          "date": "2027-03-18"
-        },
-        {
           "label": "Enrollment opens",
           "date": "2027-03-22"
         },
@@ -166,8 +157,16 @@ export const SEASON_DATES = {
           "date": "2027-04-06"
         },
         {
+          "label": "Meet w/ principal",
+          "date": "2027-04-07"
+        },
+        {
           "label": "Rosters to the school",
           "date": "2027-04-08"
+        },
+        {
+          "label": "Facilitron (building request)",
+          "date": "2027-04-09"
         },
         {
           "label": "Classes start",
@@ -453,22 +452,22 @@ export const SEASON_DATES = {
     "events": [],
     "markers": [
       {
-        "date": "2026-08-26",
+        "date": "2026-09-06",
+        "label": "Enrollment opens",
+        "season": "Fall 2026",
+        "kind": "open"
+      },
+      {
+        "date": "2026-09-16",
         "label": "Meet w/ Principal",
         "season": "Fall 2026",
         "kind": "principal"
       },
       {
-        "date": "2026-09-02",
+        "date": "2026-09-18",
         "label": "Facilitron (building request)",
         "season": "Fall 2026",
         "kind": "facilitron"
-      },
-      {
-        "date": "2026-09-06",
-        "label": "Enrollment opens",
-        "season": "Fall 2026",
-        "kind": "open"
       },
       {
         "date": "2026-09-23",
@@ -483,22 +482,22 @@ export const SEASON_DATES = {
         "kind": "rosters"
       },
       {
-        "date": "2026-12-07",
+        "date": "2026-12-14",
+        "label": "Enrollment opens",
+        "season": "Winter 2027",
+        "kind": "open"
+      },
+      {
+        "date": "2026-12-16",
         "label": "Meet w/ Principal",
         "season": "Winter 2027",
         "kind": "principal"
       },
       {
-        "date": "2026-12-09",
+        "date": "2026-12-18",
         "label": "Facilitron (building request)",
         "season": "Winter 2027",
         "kind": "facilitron"
-      },
-      {
-        "date": "2026-12-14",
-        "label": "Enrollment opens",
-        "season": "Winter 2027",
-        "kind": "open"
       },
       {
         "date": "2027-01-05",
@@ -513,18 +512,6 @@ export const SEASON_DATES = {
         "kind": "rosters"
       },
       {
-        "date": "2027-03-08",
-        "label": "Meet w/ Principal",
-        "season": "Spring 2027",
-        "kind": "principal"
-      },
-      {
-        "date": "2027-03-18",
-        "label": "Facilitron (building request)",
-        "season": "Spring 2027",
-        "kind": "facilitron"
-      },
-      {
         "date": "2027-03-22",
         "label": "Enrollment opens",
         "season": "Spring 2027",
@@ -537,10 +524,16 @@ export const SEASON_DATES = {
         "kind": "close"
       },
       {
-        "date": "2027-04-08",
-        "label": "Rosters to School",
+        "date": "2027-04-07",
+        "label": "Meet w/ Principal",
         "season": "Spring 2027",
-        "kind": "rosters"
+        "kind": "principal"
+      },
+      {
+        "date": "2027-04-09",
+        "label": "Facilitron (building request)",
+        "season": "Spring 2027",
+        "kind": "facilitron"
       }
     ],
     "ptsa": [
