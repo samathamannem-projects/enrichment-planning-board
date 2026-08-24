@@ -7,8 +7,12 @@ export const SEASON_DATES = {
       "weeks": 12,
       "milestones": [
         {
+          "label": "Send email to principal",
+          "date": "2026-08-26"
+        },
+        {
           "label": "Enrollment opens",
-          "date": "2026-09-06"
+          "date": "2026-09-13"
         },
         {
           "label": "Meet w/ principal",
@@ -206,7 +210,7 @@ export const SEASON_DATES = {
     }
   ],
   "music": {
-    "name": "Music 2026–27",
+    "name": "Music 2026\u201327",
     "start": "2026-09-21",
     "milestones": [
       {
@@ -452,7 +456,13 @@ export const SEASON_DATES = {
     "events": [],
     "markers": [
       {
-        "date": "2026-09-06",
+        "date": "2026-08-26",
+        "label": "Send email to Principal",
+        "season": "Fall 2026",
+        "kind": "principal"
+      },
+      {
+        "date": "2026-09-13",
         "label": "Enrollment opens",
         "season": "Fall 2026",
         "kind": "open"
@@ -540,7 +550,7 @@ export const SEASON_DATES = {
       {
         "start": "2026-08-27",
         "label": "Colt Corral Welcome Back Event",
-        "time": "1:00–2:30 PM",
+        "time": "1:00\u20132:30 PM",
         "type": "family"
       },
       {
@@ -552,7 +562,7 @@ export const SEASON_DATES = {
       {
         "start": "2026-09-17",
         "label": "Bike Derby & Ice Cream Social",
-        "time": "6:30–8:00 PM",
+        "time": "6:30\u20138:00 PM",
         "type": "family"
       },
       {
@@ -563,13 +573,13 @@ export const SEASON_DATES = {
       {
         "start": "2026-09-24",
         "label": "Art Docent / Volunteer Training Night",
-        "time": "6:00–7:00 PM",
+        "time": "6:00\u20137:00 PM",
         "type": "meeting"
       },
       {
         "start": "2026-10-15",
         "label": "Curriculum Night & PTSA Meeting",
-        "time": "5:30–7:30 PM",
+        "time": "5:30\u20137:30 PM",
         "type": "family"
       },
       {
@@ -581,7 +591,7 @@ export const SEASON_DATES = {
       {
         "start": "2026-11-12",
         "label": "PTSA General Meeting",
-        "time": "6:30–7:30 PM",
+        "time": "6:30\u20137:30 PM",
         "type": "meeting"
       },
       {
@@ -599,7 +609,7 @@ export const SEASON_DATES = {
       {
         "start": "2026-12-10",
         "label": "PTSA Board Meeting",
-        "time": "6:00–7:30 PM",
+        "time": "6:00\u20137:30 PM",
         "type": "meeting"
       },
       {
@@ -611,13 +621,13 @@ export const SEASON_DATES = {
       {
         "start": "2027-01-21",
         "label": "PTSA General Meeting",
-        "time": "6:30–7:30 PM",
+        "time": "6:30\u20137:30 PM",
         "type": "meeting"
       },
       {
         "start": "2027-02-18",
         "label": "PTSA Board Meeting",
-        "time": "6:00–7:30 PM",
+        "time": "6:00\u20137:30 PM",
         "type": "meeting"
       },
       {
@@ -629,7 +639,7 @@ export const SEASON_DATES = {
       {
         "start": "2027-03-18",
         "label": "PTSA General Meeting",
-        "time": "6:30–7:30 PM",
+        "time": "6:30\u20137:30 PM",
         "type": "meeting"
       },
       {
@@ -641,19 +651,19 @@ export const SEASON_DATES = {
       {
         "start": "2027-03-26",
         "label": "Horace Mann Dance",
-        "time": "6:30–8:00 PM",
+        "time": "6:30\u20138:00 PM",
         "type": "family"
       },
       {
         "start": "2027-04-22",
         "label": "PTSA Board Meeting",
-        "time": "6:00–7:30 PM",
+        "time": "6:00\u20137:30 PM",
         "type": "meeting"
       },
       {
         "start": "2027-04-29",
         "label": "PTSA Art Night",
-        "time": "6:00–8:00 PM",
+        "time": "6:00\u20138:00 PM",
         "type": "family"
       },
       {
@@ -665,19 +675,19 @@ export const SEASON_DATES = {
       {
         "start": "2027-05-20",
         "label": "PTSA General Meeting",
-        "time": "6:30–7:30 PM",
+        "time": "6:30\u20137:30 PM",
         "type": "meeting"
       },
       {
         "start": "2027-06-03",
         "label": "PTSA Board Meeting",
-        "time": "6:00–7:30 PM",
+        "time": "6:00\u20137:30 PM",
         "type": "meeting"
       },
       {
         "start": "2027-06-11",
         "label": "Colt Family Fun Night",
-        "time": "6:00–8:00 PM",
+        "time": "6:00\u20138:00 PM",
         "type": "family"
       }
     ],

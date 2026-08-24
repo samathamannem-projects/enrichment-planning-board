@@ -423,7 +423,7 @@ function EditableCard({ cls, onEdit, onDelete, onToggleConfirm, onDrag, conflict
   );
 }
 
-function ReadOnlyCard({ cls }) {
+function ReadOnlyCard({ cls, showStatus }) {
   const fc = firstChoice(cls);
   const cancelled = cls.outcome === "Cancelled";
   return (
@@ -434,6 +434,7 @@ function ReadOnlyCard({ cls }) {
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-400">
         <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{gradeText(cls)}</span>
+        {showStatus && !cancelled && <StatusBadge status={cls.status} />}
         <span className="flex items-center gap-1"><Clock size={11} />{fmtTime(cls.start)}</span>
         {cls.room && <span className="flex items-center gap-1"><MapPin size={11} />{cls.room}</span>}
       </div>
@@ -449,7 +450,7 @@ function ReadOnlyCard({ cls }) {
 
 /* ---------------- plan board (single grid = aligned columns) ---------------- */
 
-function PlanBoard({ classes, readOnly, setDragId, onDropCell, onAdd, onEdit, onDelete, onToggleConfirm, conflictIds }) {
+function PlanBoard({ classes, readOnly, showStatus, setDragId, onDropCell, onAdd, onEdit, onDelete, onToggleConfirm, conflictIds }) {
   const [over, setOver] = useState(null);
   const cids = conflictIds || new Set();
   return (
@@ -484,7 +485,7 @@ function PlanBoard({ classes, readOnly, setDragId, onDropCell, onAdd, onEdit, on
               return (
                 <div key={day} {...dnd} className={`space-y-1.5 border-l border-t border-slate-100 p-1.5 transition-colors ${isOver ? "bg-indigo-50" : ""}`} style={{ minHeight: 92 }}>
                   {items.map((c) => readOnly
-                    ? <ReadOnlyCard key={c.id} cls={c} />
+                    ? <ReadOnlyCard key={c.id} cls={c} showStatus={showStatus} />
                     : <EditableCard key={c.id} cls={c} conflict={cids.has(c.id)} onEdit={onEdit} onDelete={onDelete} onToggleConfirm={onToggleConfirm} onDrag={setDragId} />)}
                   {!readOnly && (
                     <button onClick={() => onAdd(day, type)} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 py-1.5 text-xs text-slate-400 hover:border-indigo-300 hover:text-indigo-500"><Plus size={12} /> Add</button>
@@ -1416,7 +1417,7 @@ export default function EnrichmentBoard() {
             {tab === "plan" && (
               <div className={CARD + " p-4"}>
                 {classes.length === 0 && <p className="mb-2 text-center text-sm text-slate-400">This season doesn't have any classes yet.</p>}
-                <PlanBoard classes={classes} readOnly />
+                <PlanBoard classes={classes} readOnly showStatus />
               </div>
             )}
             {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} onRooms={() => {}} onRename={() => {}} canEdit={false} />}
