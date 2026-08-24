@@ -3,7 +3,7 @@ import {
   LayoutGrid, Store, CheckCircle2, Share2, Plus, Pencil, Trash2, X, Check, Clock,
   MapPin, AlertTriangle, ArrowUp, Printer, Copy, Star, ChevronRight, History, User,
   Lock, LogOut, Cloud, Music, DoorOpen, GraduationCap, Scale, MessageSquare, Search, ChevronDown,
-  CalendarDays, Flag,
+  CalendarDays, Flag, Mail,
 } from "lucide-react";
 import { HISTORICAL_RAW } from "./historicalSeasons.js";
 import { SEASON_DATES } from "./seasonDates.js";
@@ -793,6 +793,7 @@ function DatesView({ season }) {
   const clashOf = (e) => touches45(e.time) === "yes" && spanDates(e).some((d) => actSet.has(d));
   const noClass = (cal.noSchool || []).filter(inRange).sort();
   const halfDays = Object.entries(cal.halfDays || {}).filter(([d]) => actSet.has(d)).map(([d, label]) => ({ date: d, label })).sort((a, b) => a.date.localeCompare(b.date));
+  const makeupDays = ((cal.makeup && cal.makeup[s.name.replace(/^Enrichment /, "")]) || []).slice().sort();
   const typeBadge = { family: "bg-fuchsia-100 text-fuchsia-700", meeting: "bg-slate-100 text-slate-600", coffee: "bg-amber-100 text-amber-700", school: "bg-sky-100 text-sky-700", week: "bg-indigo-100 text-indigo-700" };
   const evDate = (e) => (e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : fmtDate(e.start));
   const clashCount = ptsa.filter(clashOf).length;
@@ -879,6 +880,18 @@ function DatesView({ season }) {
             </ul>
           </div>
         )}
+        {makeupDays.length > 0 && (
+          <div className={CARD + " p-4"}>
+            <SectionHead icon={CalendarDays} title="Makeup days (if needed)" hint="Reserved days to make up any class cancelled during the season — not regular class days." />
+            <ul className="space-y-1.5">
+              {makeupDays.map((dd, i) => (
+                <li key={i} className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+                  <CalendarDays size={14} className="shrink-0 text-amber-500" /><span className="font-medium text-slate-800">Makeup day</span><span className="text-slate-500">— {fmtDate(dd)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -954,6 +967,8 @@ function CalendarView() {
   const ptsaByDate = {}; (cal.ptsa || []).forEach((e) => spanDates(e).forEach((d) => { (ptsaByDate[d] = ptsaByDate[d] || []).push(e); }));
   const halfDay = cal.halfDays || {};
   const isHalf = (d) => Object.prototype.hasOwnProperty.call(halfDay, d);
+  const makeupSet = new Set(Object.values(cal.makeup || {}).flat());
+  const isMakeup = (d) => makeupSet.has(d);
   const dow = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parseISO(iso).getDay()];
   const evSeasons = (e) => [...new Set(spanDates(e).map((d) => seasonOf[d]).filter(Boolean))].join(", ");
   const allPtsa = (cal.ptsa || []).slice().sort((a, b) => a.start.localeCompare(b.start));
@@ -989,6 +1004,7 @@ function CalendarView() {
     { n: allPtsa.length, label: "PTSA events", c: "text-fuchsia-700" },
     { n: cal.noSchool.length, label: "no-school days", c: "text-slate-600" },
     { n: Object.keys(halfDay).length, label: "half days", c: "text-orange-700" },
+    { n: makeupSet.size, label: "makeup days", c: "text-amber-600" },
   ];
 
   const [fy, fm] = cal.monthsFrom.split("-").map(Number);
@@ -1018,6 +1034,7 @@ function CalendarView() {
           <CalDot c="bg-emerald-500" label="Enrollment" />
           <CalDot c="bg-fuchsia-500" label="PTSA event" />
           <CalDot c="bg-orange-500" label="Half day" />
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border-2 border-dashed border-amber-400" />Makeup day (if needed)</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded ring-2 ring-red-400" />Clash (4–5pm event or half day)</span>
         </div>
       </div>
@@ -1036,11 +1053,12 @@ function CalendarView() {
                   if (d === null) return <div key={i} />;
                   const iso = `${Y}-${pad(M)}-${pad(d)}`;
                   const s = seasonOf[iso];
-                  const cls = s ? seasonColor[s] : noSchool.has(iso) ? "bg-slate-200 text-slate-400" : "text-slate-600";
+                  const cls = s ? seasonColor[s] : isMakeup(iso) ? "border-2 border-dashed border-amber-400 text-amber-800" : noSchool.has(iso) ? "bg-slate-200 text-slate-400" : "text-slate-600";
                   const mks = mkByDate[iso] || []; const pts = ptsaByDate[iso] || [];
                   const clash = dayClash(iso);
                   const tipParts = [...mks.map((x) => x.label), ...pts.map((e) => e.label + (e.time ? ` (${e.time})` : ""))];
                   if (isHalf(iso)) tipParts.push(halfDay[iso]);
+                  if (isMakeup(iso)) tipParts.push("Makeup day (if a class was cancelled)");
                   if (noSchool.has(iso)) tipParts.unshift(noSchoolLabels[iso] || "No school");
                   const tip = tipParts.join(" • ") || undefined;
                   return (
@@ -1210,37 +1228,154 @@ function ClassTable({ rows, showStatus, historical }) {
 function ShareView({ classes, seasonName }) {
   const [mode, setMode] = useState("proposed");
   const [copied, setCopied] = useState(false);
-  const rows = mode === "principal" ? classes.filter((c) => c.status === "confirmed") : classes.filter((c) => c.status !== "idea");
-  const ordered = [...rows].sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || (a.start || "").localeCompare(b.start || ""));
-  const asText = () => {
+  const [principal, setPrincipal] = useState("");
+  const [sender, setSender] = useState("");
+  const [note, setNote] = useState("");
+  const [headline, setHeadline] = useState("");
+  const [whenTxt, setWhenTxt] = useState("");
+  const [whereTxt, setWhereTxt] = useState("");
+  const [enroll, setEnroll] = useState("");
+
+  const real = classes.filter((c) => c.status !== "idea");
+  const confirmed = classes.filter((c) => c.status === "confirmed");
+  const proposed = classes.filter((c) => c.status === "proposed");
+  const ordr = (arr) => [...arr].sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || (a.start || "").localeCompare(b.start || ""));
+  const rows = ordr(mode === "principal" ? confirmed : real);
+  const dayFull = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" };
+
+  const line = (c) => {
+    const fc = firstChoice(c);
+    return `- ${c.name} — ${c.day} ${fmtTime(c.start)}, ${gradeText(c)}${c.room ? `, Room ${c.room}` : ""}${fc ? ` (${fc.name})` : ""}`;
+  };
+  const emailSubject = `${seasonName} Enrichment — Confirmed & Proposed Classes`;
+  const emailBody = () => {
+    const cf = ordr(confirmed), pr = ordr(proposed);
+    let b = `Hi ${principal || "[Principal name]"},\n\n`;
+    b += `Here's where our ${seasonName} enrichment lineup stands right now.\n\n`;
+    b += `CONFIRMED (${cf.length})\n${cf.length ? cf.map(line).join("\n") : "None yet."}\n\n`;
+    b += `STILL PROPOSED — pending confirmation (${pr.length})\n${pr.length ? pr.map(line).join("\n") : "None."}\n\n`;
+    if (note.trim()) b += `${note.trim()}\n\n`;
+    b += `Happy to walk through any of these or make adjustments.\n\nThank you,\n${sender || "[Your name]"}`;
+    return b;
+  };
+  const copyText = async (txt) => {
+    try { await navigator.clipboard.writeText(txt); setCopied(true); setTimeout(() => setCopied(false), 1800); }
+    catch (_) { window.prompt("Copy the text below:", txt); }
+  };
+  const tableText = () => {
     const title = mode === "principal" ? `${seasonName} — Confirmed Enrichment Classes` : `${seasonName} — Proposed Enrichment Schedule (for review)`;
-    return `${title}\n\n` + ordered.map((c) => {
+    return `${title}\n\n` + rows.map((c) => {
       const fc = firstChoice(c);
       return `${c.day}  ${fmtTime(c.start)}  ${c.name} (${CAT_LABEL[c.type]}, ${gradeText(c)}) — ${c.room || "TBD"}${fc ? ` — ${fc.name}` : ""} [${STATUS[c.status].label}]`;
     }).join("\n");
   };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(asText()); setCopied(true); setTimeout(() => setCopied(false), 1800); }
-    catch (_) { window.prompt("Copy the text below:", asText()); }
-  };
+  const modes = [["proposed", "Proposed schedule"], ["principal", "Principal roster"], ["email", "Principal email"], ["poster", "Parent poster"]];
+
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
-          <button onClick={() => setMode("proposed")} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${mode === "proposed" ? "bg-indigo-600 text-white" : "text-slate-600"}`}>Proposed schedule</button>
-          <button onClick={() => setMode("principal")} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${mode === "principal" ? "bg-indigo-600 text-white" : "text-slate-600"}`}>Principal roster</button>
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
+          {modes.map(([m, lbl]) => (
+            <button key={m} onClick={() => setMode(m)} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${mode === m ? "bg-indigo-600 text-white" : "text-slate-600"}`}>{lbl}</button>
+          ))}
         </div>
         <div className="ml-auto flex gap-2">
-          <button onClick={copy} className={BTN_GHOST}><Copy size={14} /> {copied ? "Copied!" : "Copy as text"}</button>
-          <button onClick={() => window.print()} className={BTN_GHOST}><Printer size={14} /> Print</button>
+          {mode === "email" ? (
+            <>
+              <button onClick={() => copyText(emailBody())} className={BTN_GHOST}><Copy size={14} /> {copied ? "Copied!" : "Copy email"}</button>
+              <a href={`mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody())}`} className={BTN}><Mail size={14} /> Open in email</a>
+            </>
+          ) : mode === "poster" ? (
+            <button onClick={() => window.print()} className={BTN}><Printer size={14} /> Print / Save PDF</button>
+          ) : (
+            <>
+              <button onClick={() => copyText(tableText())} className={BTN_GHOST}><Copy size={14} /> {copied ? "Copied!" : "Copy as text"}</button>
+              <button onClick={() => window.print()} className={BTN_GHOST}><Printer size={14} /> Print</button>
+            </>
+          )}
         </div>
       </div>
-      <div className={CARD + " p-5"}>
-        <h3 className="text-lg font-bold text-slate-900">{seasonName} — {mode === "principal" ? "Confirmed Enrichment Classes" : "Proposed Enrichment Schedule"}</h3>
-        <p className="mb-4 text-xs text-slate-400">{mode === "principal" ? "Locked in for the season." : "Draft for review — subject to vendor confirmation."}</p>
-        <div className="overflow-x-auto"><ClassTable rows={ordered} showStatus={mode === "proposed"} /></div>
-        {ordered.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nothing to show yet.</p>}
-      </div>
+
+      {(mode === "proposed" || mode === "principal") && (
+        <div className={CARD + " p-5"}>
+          <h3 className="text-lg font-bold text-slate-900">{seasonName} — {mode === "principal" ? "Confirmed Enrichment Classes" : "Proposed Enrichment Schedule"}</h3>
+          <p className="mb-4 text-xs text-slate-400">{mode === "principal" ? "Locked in for the season." : "Draft for review — subject to vendor confirmation."}</p>
+          <div className="overflow-x-auto"><ClassTable rows={rows} showStatus={mode === "proposed"} /></div>
+          {rows.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nothing to show yet.</p>}
+        </div>
+      )}
+
+      {mode === "email" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className={CARD + " p-4 print:hidden"}>
+            <p className="mb-3 text-sm font-semibold text-slate-700">Details</p>
+            <div className="space-y-3">
+              <label className="block"><span className="text-xs font-medium text-slate-500">Principal's name</span><input value={principal} onChange={(e) => setPrincipal(e.target.value)} placeholder="e.g. Ms. Rivera" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="text-xs font-medium text-slate-500">Your name (sign-off)</span><input value={sender} onChange={(e) => setSender(e.target.value)} placeholder="e.g. Samatha" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="text-xs font-medium text-slate-500">Optional note</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Anything you want to add…" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-lg bg-emerald-50 px-2 py-1 font-medium text-emerald-700">{confirmed.length} confirmed</span>
+              <span className="rounded-lg bg-amber-50 px-2 py-1 font-medium text-amber-700">{proposed.length} proposed</span>
+            </div>
+          </div>
+          <div className={CARD + " p-4"}>
+            <p className="mb-2 text-sm font-semibold text-slate-700">Preview</p>
+            <p className="mb-2 text-xs text-slate-500"><span className="font-medium">Subject:</span> {emailSubject}</p>
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-700" style={{ fontFamily: "inherit" }}>{emailBody()}</pre>
+          </div>
+        </div>
+      )}
+
+      {mode === "poster" && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className={CARD + " p-4 lg:col-span-1 print:hidden"}>
+            <p className="mb-3 text-sm font-semibold text-slate-700">Poster details</p>
+            <div className="space-y-3">
+              <label className="block"><span className="text-xs font-medium text-slate-500">Headline</span><input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Fall Enrichment Meet & Greet" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="text-xs font-medium text-slate-500">When</span><input value={whenTxt} onChange={(e) => setWhenTxt(e.target.value)} placeholder="Thursday, 5:30–6:30 PM" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="text-xs font-medium text-slate-500">Where</span><input value={whereTxt} onChange={(e) => setWhereTxt(e.target.value)} placeholder="Mann Elementary Gym" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="text-xs font-medium text-slate-500">How to enroll</span><textarea value={enroll} onChange={(e) => setEnroll(e.target.value)} rows={3} placeholder="Sign up at… / Scan the QR code / Questions? Email…" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+            </div>
+            <p className="mt-3 text-xs text-slate-400">Shows confirmed classes only. Use Print / Save PDF for a clean copy.</p>
+          </div>
+          <div className="lg:col-span-2">
+            <div className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-slate-200 shadow-sm">
+              <div className="bg-indigo-600 px-8 py-8 text-center text-white">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-200">Mann Elementary Enrichment</p>
+                <h1 className="mt-1 text-3xl font-extrabold leading-tight">{headline || "Fall Enrichment Meet & Greet"}</h1>
+                <p className="mt-2 text-sm text-indigo-100">{seasonName}{whenTxt ? ` · ${whenTxt}` : ""}</p>
+                {whereTxt && <p className="text-sm text-indigo-100">{whereTxt}</p>}
+              </div>
+              <div className="bg-white px-8 py-6">
+                <h2 className="mb-3 text-base font-bold text-slate-900">This season's classes</h2>
+                {DAYS.map((day) => {
+                  const dc = ordr(confirmed).filter((c) => c.day === day);
+                  if (!dc.length) return null;
+                  return (
+                    <div key={day} className="mb-3">
+                      <p className="text-sm font-bold text-indigo-600">{dayFull[day]}</p>
+                      <ul className="mt-0.5 space-y-0.5">
+                        {dc.map((c) => (
+                          <li key={c.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                            <span className="font-semibold text-slate-800">{c.name}</span>
+                            <span className="text-slate-500">{fmtTime(c.start)} · {gradeText(c)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+                {confirmed.length === 0 && <p className="text-sm text-slate-400">Class lineup coming soon — come find out more!</p>}
+                <div className="mt-5 rounded-2xl bg-indigo-50 px-4 py-3">
+                  <p className="text-sm font-bold text-indigo-900">How to enroll</p>
+                  <p className="mt-0.5 whitespace-pre-line text-sm text-indigo-800">{enroll || "Come say hello — we'll walk you through sign-up and answer any questions!"}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
