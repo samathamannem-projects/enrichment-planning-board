@@ -43,7 +43,7 @@ export const SEASON_DATES = {
         "Mon": 10,
         "Tue": 10,
         "Wed": 0,
-        "Thu": 10,
+        "Thu": 9,
         "Fri": 9
       },
       "flags": [
@@ -104,10 +104,10 @@ export const SEASON_DATES = {
       ],
       "sessionsPerDay": {
         "Mon": 9,
-        "Tue": 10,
+        "Tue": 9,
         "Wed": 0,
-        "Thu": 11,
-        "Fri": 10
+        "Thu": 10,
+        "Fri": 9
       },
       "flags": [
         {
@@ -323,7 +323,6 @@ export const SEASON_DATES = {
         "2026-10-09",
         "2026-10-12",
         "2026-10-13",
-        "2026-10-15",
         "2026-10-19",
         "2026-10-20",
         "2026-10-22",
@@ -362,9 +361,6 @@ export const SEASON_DATES = {
         "2027-01-21",
         "2027-01-22",
         "2027-01-25",
-        "2027-01-26",
-        "2027-01-28",
-        "2027-01-29",
         "2027-02-01",
         "2027-02-02",
         "2027-02-04",
@@ -720,6 +716,16 @@ export const SEASON_DATES = {
       "2027-04-14": "Spring Break",
       "2027-04-15": "Spring Break",
       "2027-04-16": "Spring Break"
+    },
+    "halfDays": {
+      "2026-08-31": "Half-day elementary conferences",
+      "2026-09-01": "Half-day elementary conferences",
+      "2026-09-02": "Half-day elementary conferences",
+      "2026-11-25": "Half day (before Thanksgiving)",
+      "2027-01-26": "Half-day elementary conferences",
+      "2027-01-28": "Half-day elementary conferences",
+      "2027-01-29": "Half-day elementary conferences",
+      "2027-06-16": "Half day (last day of school)"
     }
   }
 };

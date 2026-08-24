@@ -750,6 +750,26 @@ function datesForSeason(season) {
   return SEASON_DATES.enrichment.find((s) => s.name.toLowerCase().includes(w)) || SEASON_DATES.enrichment[0];
 }
 
+// Enrichment classes meet 4–5pm (16:00–17:00). Decide if a PTSA time string overlaps that window.
+function clashClock(t) {
+  const m = /(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(t || "");
+  if (!m) return null;
+  let h = +m[1]; const mi = +(m[2] || 0); const ap = (m[3] || "").toUpperCase();
+  if (ap === "PM" && h < 12) h += 12; if (ap === "AM" && h === 12) h = 0;
+  return h * 60 + mi;
+}
+function touches45(time) {
+  if (!time) return "unknown";
+  const W0 = 960, W1 = 1020;
+  const parts = String(time).split(/[–—-]/);
+  const ap = (/(AM|PM)/i.exec(time) || [])[0] || "";
+  const st = clashClock(/(AM|PM)/i.test(parts[0]) ? parts[0] : parts[0] + " " + ap);
+  const en = parts[1] ? clashClock(parts[1]) : null;
+  if (st == null) return "unknown";
+  if (en == null) return (st >= W0 && st <= W1) ? "yes" : "no";
+  return (st < W1 && en > W0) ? "yes" : "no";
+}
+
 function DatesView({ season }) {
   const list = [
     ...SEASON_DATES.enrichment.map((s) => ({ ...s, kind: "enrichment" })),
@@ -765,13 +785,14 @@ function DatesView({ season }) {
   const s = list[idx];
   const cal = SEASON_DATES.calendar;
   const isMusic = s.kind === "music";
-  const actDates = isMusic ? [] : (cal.activity[s.name] || []);
+  const actDates = isMusic ? [] : (cal.activity[s.name.replace(/^Enrichment /, "")] || []);
   const actSet = new Set(actDates);
   const range = isMusic ? ["2026-09-01", "2027-06-30"] : (actDates.length ? [actDates[0], actDates[actDates.length - 1]] : ["", ""]);
   const inRange = (d) => d >= range[0] && d <= range[1];
   const ptsa = (cal.ptsa || []).filter((e) => inRange(e.start) || (e.end && inRange(e.end))).sort((a, b) => a.start.localeCompare(b.start));
-  const clashOf = (e) => spanDates(e).some((d) => actSet.has(d));
+  const clashOf = (e) => touches45(e.time) === "yes" && spanDates(e).some((d) => actSet.has(d));
   const noClass = (cal.noSchool || []).filter(inRange).sort();
+  const halfDays = Object.entries(cal.halfDays || {}).filter(([d]) => actSet.has(d)).map(([d, label]) => ({ date: d, label })).sort((a, b) => a.date.localeCompare(b.date));
   const typeBadge = { family: "bg-fuchsia-100 text-fuchsia-700", meeting: "bg-slate-100 text-slate-600", coffee: "bg-amber-100 text-amber-700", school: "bg-sky-100 text-sky-700", week: "bg-indigo-100 text-indigo-700" };
   const evDate = (e) => (e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : fmtDate(e.start));
   const clashCount = ptsa.filter(clashOf).length;
@@ -815,7 +836,7 @@ function DatesView({ season }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={CARD + " p-4"}>
-          <SectionHead icon={AlertTriangle} title="PTSA events" hint={clashCount > 0 ? `${clashCount} share a day with enrichment classes (highlighted) — check timing and room use.` : "From the Horace Mann PTSA calendar, within this season."} />
+          <SectionHead icon={AlertTriangle} title="PTSA events" hint={clashCount > 0 ? `${clashCount} overlap the 4–5pm class window (highlighted).` : "From the Horace Mann PTSA calendar, within this season."} />
           {ptsa.length === 0 ? <p className="text-sm text-slate-400">No PTSA events in this window.</p> : (
             <ul className="space-y-1.5">
               {ptsa.map((e, i) => {
@@ -825,7 +846,7 @@ function DatesView({ season }) {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium text-slate-800">{e.label}</span>
                       <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${typeBadge[e.type] || "bg-slate-100 text-slate-600"}`}>{e.type}</span>
-                      {clash && <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">same day as classes</span>}
+                      {clash && <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">overlaps 4–5pm class</span>}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">{evDate(e)}{e.time ? ` · ${e.time}` : ""}</div>
                   </li>
@@ -846,6 +867,18 @@ function DatesView({ season }) {
             </ul>
           )}
         </div>
+        {halfDays.length > 0 && (
+          <div className={CARD + " p-4"}>
+            <SectionHead icon={AlertTriangle} title="Half days (early release)" hint="Early-release days that land on a class day — enrichment may be affected." />
+            <ul className="space-y-1.5">
+              {halfDays.map((h, i) => (
+                <li key={i} className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm">
+                  <AlertTriangle size={14} className="shrink-0 text-red-500" /><span className="font-medium text-slate-800">{h.label}</span><span className="text-slate-500">— {fmtDate(h.date)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -911,15 +944,52 @@ const CalDot = ({ c, label }) => (<span className="flex items-center gap-1.5"><s
 
 function CalendarView() {
   const cal = SEASON_DATES.calendar;
+  const [showOther, setShowOther] = useState(false);
   const seasonColor = { "Fall 2026": "bg-amber-300 text-amber-900", "Winter 2027": "bg-yellow-100 text-yellow-800", "Spring 2027": "bg-green-200 text-green-900" };
   const mkColor = { principal: "bg-rose-500", facilitron: "bg-sky-500", rosters: "bg-red-600", open: "bg-emerald-500", close: "bg-emerald-600" };
+  const typeBadge = { family: "bg-fuchsia-100 text-fuchsia-700", meeting: "bg-slate-100 text-slate-600", coffee: "bg-amber-100 text-amber-700", school: "bg-sky-100 text-sky-700", week: "bg-indigo-100 text-indigo-700" };
   const seasonOf = {}; cal.seasons.forEach((s) => (cal.activity[s] || []).forEach((d) => { seasonOf[d] = s; }));
   const noSchool = new Set(cal.noSchool);
   const mkByDate = {}; cal.markers.forEach((m) => { (mkByDate[m.date] = mkByDate[m.date] || []).push(m); });
   const ptsaByDate = {}; (cal.ptsa || []).forEach((e) => spanDates(e).forEach((d) => { (ptsaByDate[d] = ptsaByDate[d] || []).push(e); }));
-  const spacey = (t) => t === "family" || t === "week";
+  const halfDay = cal.halfDays || {};
+  const isHalf = (d) => Object.prototype.hasOwnProperty.call(halfDay, d);
   const dow = (iso) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][parseISO(iso).getDay()];
-  const clashes = (cal.ptsa || []).filter((e) => spacey(e.type) && spanDates(e).some((d) => seasonOf[d])).sort((a, b) => a.start.localeCompare(b.start));
+  const evSeasons = (e) => [...new Set(spanDates(e).map((d) => seasonOf[d]).filter(Boolean))].join(", ");
+  const allPtsa = (cal.ptsa || []).slice().sort((a, b) => a.start.localeCompare(b.start));
+  const relevantSet = new Set(["family", "week"]);
+  const ptsaRelevant = allPtsa.filter((e) => relevantSet.has(e.type));
+  const ptsaOther = allPtsa.filter((e) => !relevantSet.has(e.type));
+  const ptsaLi = (e, i) => {
+    const seasons = evSeasons(e);
+    const clash = touches45(e.time) === "yes" && spanDates(e).some((d) => seasonOf[d]);
+    return (
+      <li key={i} className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border px-3 py-2 text-sm ${clash ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"}`}>
+        <span className="font-medium text-slate-800">{e.label}</span>
+        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${typeBadge[e.type] || "bg-slate-100 text-slate-600"}`}>{e.type}</span>
+        {clash && <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-700">overlaps 4–5pm</span>}
+        <span className="text-slate-500">{e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : `${dow(e.start)} ${fmtDate(e.start)}`}{e.time ? ` · ${e.time}` : " · time TBD"}</span>
+        {seasons && <span className="ml-auto rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500">{seasons}</span>}
+      </li>
+    );
+  };
+  const dayClash = (iso) => !!seasonOf[iso] && ((ptsaByDate[iso] || []).some((e) => touches45(e.time) === "yes") || isHalf(iso));
+  const clashList = [];
+  (cal.ptsa || []).forEach((e) => {
+    if (touches45(e.time) !== "yes") return;
+    const days = spanDates(e).filter((d) => seasonOf[d]);
+    if (days.length) clashList.push({ iso: e.start, tag: "4–5pm PTSA", label: e.label, when: e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : `${dow(e.start)} ${fmtDate(e.start)}`, time: e.time, season: [...new Set(days.map((d) => seasonOf[d]))].join(", ") });
+  });
+  Object.keys(halfDay).forEach((d) => { if (seasonOf[d]) clashList.push({ iso: d, tag: "Half day", label: halfDay[d], when: `${dow(d)} ${fmtDate(d)}`, time: "", season: seasonOf[d] }); });
+  clashList.sort((a, b) => a.iso.localeCompare(b.iso));
+  const noSchoolLabels = cal.noSchoolLabels || {};
+  const stats = [
+    { n: cal.seasons.reduce((t, s) => t + (cal.activity[s] || []).length, 0), label: "activity days", c: "text-amber-700" },
+    { n: (cal.markers || []).length, label: "milestones", c: "text-rose-700" },
+    { n: allPtsa.length, label: "PTSA events", c: "text-fuchsia-700" },
+    { n: cal.noSchool.length, label: "no-school days", c: "text-slate-600" },
+    { n: Object.keys(halfDay).length, label: "half days", c: "text-orange-700" },
+  ];
 
   const [fy, fm] = cal.monthsFrom.split("-").map(Number);
   const [ty, tm] = cal.monthsTo.split("-").map(Number);
@@ -931,7 +1001,12 @@ function CalendarView() {
   return (
     <div className="space-y-4">
       <div className={CARD + " p-4"}>
-        <SectionHead icon={CalendarDays} title="School-year calendar" hint="Activity days by season (Mon/Tue/Thu/Fri — no Wednesday enrichment on early-release days), with no-school days, PTSA events, and key deadlines." />
+        <SectionHead icon={CalendarDays} title="School-year calendar" hint="Three sources combined: enrichment activity days & milestones (hand-colored calendar), no-school & half-days (LWSD), and events (Mann PTSA)." />
+        <div className="mb-3 flex flex-wrap gap-2">
+          {stats.map((x) => (
+            <span key={x.label} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-500"><span className={`font-bold ${x.c}`}>{x.n}</span> {x.label}</span>
+          ))}
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
           <CalSwatch swatch="bg-amber-300" label="Fall 2026" />
           <CalSwatch swatch="bg-yellow-100" label="Winter 2027" />
@@ -942,7 +1017,8 @@ function CalendarView() {
           <CalDot c="bg-red-600" label="Rosters" />
           <CalDot c="bg-emerald-500" label="Enrollment" />
           <CalDot c="bg-fuchsia-500" label="PTSA event" />
-          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded ring-2 ring-red-400" />Clash with class day</span>
+          <CalDot c="bg-orange-500" label="Half day" />
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded ring-2 ring-red-400" />Clash (4–5pm event or half day)</span>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -962,14 +1038,18 @@ function CalendarView() {
                   const s = seasonOf[iso];
                   const cls = s ? seasonColor[s] : noSchool.has(iso) ? "bg-slate-200 text-slate-400" : "text-slate-600";
                   const mks = mkByDate[iso] || []; const pts = ptsaByDate[iso] || [];
-                  const clash = !!s && pts.some((e) => spacey(e.type));
-                  const tip = [...mks.map((x) => x.label), ...pts.map((e) => e.label + (e.time ? ` (${e.time})` : ""))].join(" • ") || undefined;
+                  const clash = dayClash(iso);
+                  const tipParts = [...mks.map((x) => x.label), ...pts.map((e) => e.label + (e.time ? ` (${e.time})` : ""))];
+                  if (isHalf(iso)) tipParts.push(halfDay[iso]);
+                  if (noSchool.has(iso)) tipParts.unshift(noSchoolLabels[iso] || "No school");
+                  const tip = tipParts.join(" • ") || undefined;
                   return (
                     <div key={i} title={tip} className={`flex h-9 flex-col items-center rounded ${cls} ${clash ? "ring-2 ring-red-400" : ""}`}>
                       <span className="mt-1 font-medium leading-none" style={{ fontSize: 11 }}>{d}</span>
                       <span className="mb-1 mt-auto flex gap-0.5">
                         {mks.map((mm, j) => <span key={"m" + j} className={`h-1.5 w-1.5 rounded-full ${mkColor[mm.kind] || "bg-slate-500"}`} />)}
-                        {pts.length > 0 && <span className={`h-1.5 w-1.5 rounded-full ${pts.some((e) => spacey(e.type)) ? "bg-fuchsia-500" : "bg-fuchsia-300"}`} />}
+                        {pts.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-500" />}
+                        {isHalf(iso) && <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />}
                       </span>
                     </div>
                   );
@@ -981,21 +1061,35 @@ function CalendarView() {
       </div>
 
       <div className={CARD + " p-4"}>
-        <SectionHead icon={AlertTriangle} title="Potential clashes" hint="PTSA family events and week-long events that land on an enrichment class day — worth checking room use and timing." />
-        {clashes.length === 0 ? <p className="text-sm text-slate-400">No clashes found.</p> : (
+        <SectionHead icon={AlertTriangle} title="Potential clashes" hint="PTSA events overlapping the 4–5pm class window, plus half-days (early release) that land on a class day." />
+        {clashList.length === 0 ? <p className="text-sm text-slate-400">No clashes found.</p> : (
           <ul className="space-y-1.5">
-            {clashes.map((e, i) => {
-              const days = spanDates(e).filter((d) => seasonOf[d]);
-              const seasons = [...new Set(days.map((d) => seasonOf[d]))].join(", ");
-              return (
-                <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm">
-                  <span className="font-medium text-slate-800">{e.label}</span>
-                  <span className="text-slate-500">{e.end ? `${fmtDate(e.start)} – ${fmtDate(e.end)}` : `${dow(e.start)} ${fmtDate(e.start)}`}{e.time ? ` · ${e.time}` : ""}</span>
-                  <span className="ml-auto rounded bg-white px-1.5 py-0.5 text-xs font-medium text-red-700">{seasons} class day</span>
-                </li>
-              );
-            })}
+            {clashList.map((c, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm">
+                <span className="rounded bg-white px-1.5 py-0.5 text-xs font-semibold text-red-700">{c.tag}</span>
+                <span className="font-medium text-slate-800">{c.label}</span>
+                <span className="text-slate-500">{c.when}{c.time ? ` · ${c.time}` : ""}</span>
+                <span className="ml-auto rounded bg-white px-1.5 py-0.5 text-xs font-medium text-red-700">{c.season} class day</span>
+              </li>
+            ))}
           </ul>
+        )}
+      </div>
+
+      <div className={CARD + " p-4"}>
+        <SectionHead icon={CalendarDays} title="PTSA events" hint="Family & all-school events that can affect enrichment are shown first. Meetings & coffees are tucked away below." />
+        {ptsaRelevant.length === 0 ? <p className="text-sm text-slate-400">No family or all-school PTSA events.</p> : (
+          <ul className="space-y-1.5">
+            {ptsaRelevant.map((e, i) => ptsaLi(e, i))}
+          </ul>
+        )}
+        {ptsaOther.length > 0 && (
+          <>
+            <button onClick={() => setShowOther((v) => !v)} className="mt-3 flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+              {showOther ? <ChevronDown size={14} /> : <ChevronRight size={14} />} PTSA meetings &amp; coffees ({ptsaOther.length})
+            </button>
+            {showOther && <ul className="mt-1.5 space-y-1.5">{ptsaOther.map((e, i) => ptsaLi(e, i))}</ul>}
+          </>
         )}
       </div>
     </div>
