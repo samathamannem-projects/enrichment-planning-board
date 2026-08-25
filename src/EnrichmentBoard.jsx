@@ -184,6 +184,17 @@ const uniqRooms = (list) => {
   for (const r of list || []) { if (!r) continue; const k = normRoom(r); if (!seen.has(k)) { seen.add(k); out.push(r.trim()); } }
   return out;
 };
+// Resolve a loosely-typed room name to an actual room: exact, else by shared number, else by token subset.
+function matchRoom(target, rooms) {
+  const nt = normRoom(target); const list = rooms || [];
+  let hit = list.find((r) => normRoom(r) === nt);
+  if (hit) return hit;
+  const num = (nt.match(/\d+/) || [])[0];
+  if (num) { hit = list.find((r) => (normRoom(r).match(/\d+/g) || []).includes(num)); if (hit) return hit; }
+  const tt = nt.split(" ").filter(Boolean);
+  hit = list.find((r) => { const rt = normRoom(r).split(" ").filter(Boolean); return tt.length && tt.every((t) => rt.includes(t)); });
+  return hit || null;
+}
 const MUSIC_NAMES = new Set((HISTORICAL_RAW.find((s) => s.yearLong)?.classes || []).map((c) => c.name));
 function prepareSeason(season) {
   let s = seedMusic(season);
@@ -199,6 +210,9 @@ function prepareSeason(season) {
   if (!s.roomsMigrated) s = { ...s, roomsMigrated: true, rooms: uniq([...(s.rooms || []), ...PREFERRED_ROOMS]) };
   if (s.kind !== "music" && !s.relevantSeeded) {
     s = { ...s, relevantSeeded: true, rooms: uniq([...(s.rooms || []), ...FALL2026_ROOMS]), relevantRooms: (s.relevantRooms && s.relevantRooms.length) ? s.relevantRooms : FALL2026_ROOMS };
+  }
+  if (s.kind !== "music" && !s.relevantFixed && s.relevantRooms) {
+    s = { ...s, relevantFixed: true, relevantRooms: uniqRooms(s.relevantRooms.map((t) => matchRoom(t, s.rooms || []) || t)) };
   }
   return s;
 }
@@ -1255,7 +1269,7 @@ function ShareView({ classes, seasonName }) {
   const rows = ordr(real);
   const dayFull = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" };
 
-  const line = (c) => `- ${c.day} — ${c.name} — ${c.room || "TBD"}`;
+  const line = (c) => `- ${c.day} ${fmtTime(c.start)} — ${c.name} — ${c.room || "TBD"}`;
   const emailSubject = `${seasonName} Enrichment — Confirmed & Proposed Classes`;
   const emailBody = () => {
     const cf = ordr(confirmed), pr = ordr(proposed);
@@ -1273,7 +1287,7 @@ function ShareView({ classes, seasonName }) {
   };
   const tableText = () => {
     if (mode === "principal") {
-      return `${seasonName} — Enrichment Classes & Rooms\n\n` + rows.map((c) => `${c.day}  ${c.name} — ${c.room || "TBD"}  [${STATUS[c.status].label}]`).join("\n");
+      return `${seasonName} — Enrichment Classes & Rooms\n\n` + rows.map((c) => `${c.day}  ${fmtTime(c.start)}  ${c.name} — ${c.room || "TBD"}  [${STATUS[c.status].label}]`).join("\n");
     }
     return `${seasonName} — Proposed Enrichment Schedule (for review)\n\n` + rows.map((c) => {
       const fc = firstChoice(c);
@@ -1281,6 +1295,10 @@ function ShareView({ classes, seasonName }) {
     }).join("\n");
   };
   const modes = [["proposed", "Proposed schedule"], ["principal", "Principal roster"], ["email", "Principal email"], ["poster", "Parent poster"]];
+  const roomLabel = (c) => (c.room && c.room.trim()) ? c.room.trim() : "— No room —";
+  const pRooms = uniqRooms(real.map(roomLabel)).sort((a, b) => a.localeCompare(b));
+  const pDays = DAYS.filter((d) => real.some((c) => c.day === d));
+  const pCols = `150px repeat(${Math.max(pDays.length, 1)}, minmax(0, 1fr))`;
 
   return (
     <div>
@@ -1312,24 +1330,41 @@ function ShareView({ classes, seasonName }) {
           <h3 className="text-lg font-bold text-slate-900">{seasonName} — {mode === "principal" ? "Enrichment Classes & Rooms" : "Proposed Enrichment Schedule"}</h3>
           <p className="mb-4 text-xs text-slate-400">{mode === "principal" ? "Day, class, and room — confirmed and proposed classes." : "Draft for review — subject to vendor confirmation."}</p>
           {mode === "principal" ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-400"><th className="py-2 pr-4 font-semibold">Day</th><th className="py-2 pr-4 font-semibold">Class</th><th className="py-2 font-semibold">Room</th></tr></thead>
-                <tbody>
-                  {rows.map((c) => (
-                    <tr key={c.id} className="border-b border-slate-50">
-                      <td className="py-2 pr-4 font-medium text-slate-700">{c.day}</td>
-                      <td className="py-2 pr-4 text-slate-800"><span className="inline-flex items-center gap-1.5">{c.name} <StatusBadge status={c.status} /></span></td>
-                      <td className="py-2 text-slate-600">{c.room || "TBD"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="mb-2 flex gap-3 text-xs text-slate-500">
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Confirmed</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> Proposed</span>
+              </div>
+              <div className="overflow-x-auto"><div style={{ minWidth: 150 + Math.max(pDays.length, 1) * 140 }}>
+                <div className="grid border-b border-slate-200" style={{ gridTemplateColumns: pCols }}>
+                  <div className="py-2 pr-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Room</div>
+                  {pDays.map((d) => <div key={d} className="border-l border-slate-100 px-2 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{d}</div>)}
+                </div>
+                {pRooms.map((room) => (
+                  <div key={room} className="grid border-b border-slate-50" style={{ gridTemplateColumns: pCols }}>
+                    <div className="flex items-center py-2 pr-2 text-sm font-medium text-slate-700">{room}</div>
+                    {pDays.map((d) => {
+                      const cell = real.filter((c) => roomLabel(c) === room && c.day === d).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+                      return (
+                        <div key={d} className="space-y-1 border-l border-slate-50 p-1.5">
+                          {cell.length === 0 ? <span className="text-xs text-slate-300">—</span> : cell.map((c) => (
+                            <div key={c.id} className="flex items-baseline gap-1 text-xs leading-tight">
+                              <span className={`mt-0.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full ${c.status === "confirmed" ? "bg-emerald-500" : "bg-amber-500"}`} />
+                              <span><span className="font-semibold text-slate-800">{c.name}</span><span className="text-slate-500"> · {fmtTime(c.start)}</span></span>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+                {pRooms.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No classes to show yet.</p>}
+              </div></div>
+            </>
           ) : (
             <div className="overflow-x-auto"><ClassTable rows={rows} showStatus /></div>
           )}
-          {rows.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nothing to show yet.</p>}
+          {mode !== "principal" && rows.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nothing to show yet.</p>}
         </div>
       )}
 
