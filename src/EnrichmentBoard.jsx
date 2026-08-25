@@ -131,6 +131,7 @@ function roomConflicts(classes) {
 }
 const KNOWN_ROOMS = [...new Set(HISTORICAL_RAW.flatMap((s) => s.classes.map((c) => c.room)).map((r) => (r || "").trim()).filter(Boolean))].sort();
 const PREFERRED_ROOMS = ["118", "Art Room", "Gym", "Library", "Portable Class", "Field"];
+const FALL2026_ROOMS = ["Art & Science Room", "Gym", "Music Room", "124", "126", "213", "Portable Classroom 376"];
 const TIER_LABELS = ["Preferred", "Second choice", "Last resort", "Other"];
 function roomTier(name) {
   const n = (name || "").toLowerCase();
@@ -195,6 +196,9 @@ function prepareSeason(season) {
   }
   if (!s.rooms) s = { ...s, rooms: uniq([...PREFERRED_ROOMS, ...KNOWN_ROOMS]) };
   if (!s.roomsMigrated) s = { ...s, roomsMigrated: true, rooms: uniq([...(s.rooms || []), ...PREFERRED_ROOMS]) };
+  if (s.kind !== "music" && !s.relevantSeeded) {
+    s = { ...s, relevantSeeded: true, rooms: uniq([...(s.rooms || []), ...FALL2026_ROOMS]), relevantRooms: (s.relevantRooms && s.relevantRooms.length) ? s.relevantRooms : FALL2026_ROOMS };
+  }
   return s;
 }
 
@@ -523,11 +527,14 @@ const DayHead = ({ extra }) => (
   </div>
 );
 
-/* Rooms tab: availability grid (by tier) + the full editable room list. */
-function RoomsView({ classes, rooms, onRooms, onRename, canEdit }) {
+/* Rooms tab: availability grid for this season's relevant rooms + the full editable room list. */
+function RoomsView({ classes, rooms, relevantRooms, onRooms, onRename, onRelevant, seasonName, canEdit }) {
   const [newRoom, setNewRoom] = useState("");
   const used = [...new Set(classes.map((c) => c.room).filter(Boolean))];
   const allRooms = uniqRooms([...(rooms || []), ...used]).sort(byTier);
+  const relevant = (relevantRooms && relevantRooms.length) ? relevantRooms.slice().sort((a, b) => a.localeCompare(b)) : allRooms;
+  const isRel = (r) => (relevantRooms || []).some((x) => sameRoom(x, r));
+  const toggleRel = (r) => { const cur = relevantRooms || []; onRelevant(cur.some((x) => sameRoom(x, r)) ? cur.filter((x) => !sameRoom(x, r)) : [...cur, r]); };
   const conflicts = roomConflicts(classes);
   const conflictIds = new Set();
   conflicts.forEach(([a, b]) => { conflictIds.add(a.id); conflictIds.add(b.id); });
@@ -537,7 +544,7 @@ function RoomsView({ classes, rooms, onRooms, onRename, canEdit }) {
   return (
     <div className="space-y-4">
       <div className={CARD + " p-4"}>
-        <SectionHead icon={DoorOpen} title="Room availability" hint="Rooms grouped by your preference tiers. Green means free that day; red is a double-booking." />
+        <SectionHead icon={DoorOpen} title={`Room availability — ${seasonName}`} hint="Only the rooms relevant to this season. Green means free that day; red is a double-booking." />
         {conflicts.length > 0 && (
           <ul className="mb-3 space-y-0.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">
             {conflicts.map(([a, b], i) => <li key={i}>“{a.name}” &amp; “{b.name}” — {a.room}, {a.day} ({fmtTime(a.start)}–{fmtTime(a.end)} vs {fmtTime(b.start)}–{fmtTime(b.end)})</li>)}
@@ -545,31 +552,35 @@ function RoomsView({ classes, rooms, onRooms, onRename, canEdit }) {
         )}
         <div className="overflow-x-auto"><div style={{ minWidth: 720 }}>
           <DayHead />
-          {allRooms.length === 0 && <p className="py-2 text-sm text-slate-400">No rooms yet.</p>}
-          {allRooms.map((room, idx) => {
-            const tier = roomTier(room);
-            const showLabel = idx === 0 || roomTier(allRooms[idx - 1]) !== tier;
-            return (
-              <Fragment key={room}>
-                {showLabel && <div className="border-t border-slate-100 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{TIER_LABELS[tier]}</div>}
-                <div className="grid border-t border-slate-50" style={{ gridTemplateColumns: "150px repeat(5, minmax(0, 1fr))" }}>
-                  <div className="flex items-center py-2 pr-2 text-sm font-medium text-slate-600">{room}</div>
-                  {DAYS.map((day) => {
-                    const inCell = classes.filter((c) => sameRoom(c.room, room) && c.day === day);
-                    const conflict = inCell.some((c) => conflictIds.has(c.id));
-                    return (
-                      <div key={day} className={`space-y-0.5 border-l border-slate-50 p-1.5 ${conflict ? "bg-red-50" : ""}`}>
-                        {inCell.length === 0
-                          ? <span className="text-xs font-medium text-emerald-500">free</span>
-                          : inCell.map((c) => <div key={c.id} className={`truncate text-xs ${conflict ? "font-medium text-red-600" : "text-slate-600"}`}>{c.name} · {fmtTime(c.start)}</div>)}
-                      </div>
-                    );
-                  })}
-                </div>
-              </Fragment>
-            );
-          })}
+          {relevant.length === 0 && <p className="py-2 text-sm text-slate-400">No relevant rooms selected yet.</p>}
+          {relevant.map((room) => (
+            <div key={room} className="grid border-t border-slate-50" style={{ gridTemplateColumns: "150px repeat(5, minmax(0, 1fr))" }}>
+              <div className="flex items-center py-2 pr-2 text-sm font-medium text-slate-600">{room}</div>
+              {DAYS.map((day) => {
+                const inCell = classes.filter((c) => sameRoom(c.room, room) && c.day === day);
+                const conflict = inCell.some((c) => conflictIds.has(c.id));
+                return (
+                  <div key={day} className={`space-y-0.5 border-l border-slate-50 p-1.5 ${conflict ? "bg-red-50" : ""}`}>
+                    {inCell.length === 0
+                      ? <span className="text-xs font-medium text-emerald-500">free</span>
+                      : inCell.map((c) => <div key={c.id} className={`truncate text-xs ${conflict ? "font-medium text-red-600" : "text-slate-600"}`}>{c.name} · {fmtTime(c.start)}</div>)}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div></div>
+        {canEdit && (
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">{seasonName} rooms — tap to include or exclude from availability</p>
+            <div className="flex flex-wrap gap-1.5">
+              {allRooms.map((r) => {
+                const on = isRel(r);
+                return <button key={r} onClick={() => toggleRel(r)} className={`rounded-lg border px-2.5 py-1 text-sm ${on ? "border-indigo-300 bg-indigo-50 font-medium text-indigo-700" : "border-slate-200 bg-white text-slate-400"}`}>{on ? "✓ " : ""}{r}</button>;
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={CARD + " p-4"}>
@@ -1240,18 +1251,15 @@ function ShareView({ classes, seasonName }) {
   const confirmed = classes.filter((c) => c.status === "confirmed");
   const proposed = classes.filter((c) => c.status === "proposed");
   const ordr = (arr) => [...arr].sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || (a.start || "").localeCompare(b.start || ""));
-  const rows = ordr(mode === "principal" ? confirmed : real);
+  const rows = ordr(real);
   const dayFull = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday" };
 
-  const line = (c) => {
-    const fc = firstChoice(c);
-    return `- ${c.name} — ${c.day} ${fmtTime(c.start)}, ${gradeText(c)}${c.room ? `, Room ${c.room}` : ""}${fc ? ` (${fc.name})` : ""}`;
-  };
+  const line = (c) => `- ${c.day} — ${c.name} — ${c.room || "TBD"}`;
   const emailSubject = `${seasonName} Enrichment — Confirmed & Proposed Classes`;
   const emailBody = () => {
     const cf = ordr(confirmed), pr = ordr(proposed);
     let b = `Hi ${principal || "[Principal name]"},\n\n`;
-    b += `Here's where our ${seasonName} enrichment lineup stands right now.\n\n`;
+    b += `Here's where our ${seasonName} enrichment lineup stands right now — day, class, and room for each.\n\n`;
     b += `CONFIRMED (${cf.length})\n${cf.length ? cf.map(line).join("\n") : "None yet."}\n\n`;
     b += `STILL PROPOSED — pending confirmation (${pr.length})\n${pr.length ? pr.map(line).join("\n") : "None."}\n\n`;
     if (note.trim()) b += `${note.trim()}\n\n`;
@@ -1263,8 +1271,10 @@ function ShareView({ classes, seasonName }) {
     catch (_) { window.prompt("Copy the text below:", txt); }
   };
   const tableText = () => {
-    const title = mode === "principal" ? `${seasonName} — Confirmed Enrichment Classes` : `${seasonName} — Proposed Enrichment Schedule (for review)`;
-    return `${title}\n\n` + rows.map((c) => {
+    if (mode === "principal") {
+      return `${seasonName} — Enrichment Classes & Rooms\n\n` + rows.map((c) => `${c.day}  ${c.name} — ${c.room || "TBD"}  [${STATUS[c.status].label}]`).join("\n");
+    }
+    return `${seasonName} — Proposed Enrichment Schedule (for review)\n\n` + rows.map((c) => {
       const fc = firstChoice(c);
       return `${c.day}  ${fmtTime(c.start)}  ${c.name} (${CAT_LABEL[c.type]}, ${gradeText(c)}) — ${c.room || "TBD"}${fc ? ` — ${fc.name}` : ""} [${STATUS[c.status].label}]`;
     }).join("\n");
@@ -1298,9 +1308,26 @@ function ShareView({ classes, seasonName }) {
 
       {(mode === "proposed" || mode === "principal") && (
         <div className={CARD + " p-5"}>
-          <h3 className="text-lg font-bold text-slate-900">{seasonName} — {mode === "principal" ? "Confirmed Enrichment Classes" : "Proposed Enrichment Schedule"}</h3>
-          <p className="mb-4 text-xs text-slate-400">{mode === "principal" ? "Locked in for the season." : "Draft for review — subject to vendor confirmation."}</p>
-          <div className="overflow-x-auto"><ClassTable rows={rows} showStatus={mode === "proposed"} /></div>
+          <h3 className="text-lg font-bold text-slate-900">{seasonName} — {mode === "principal" ? "Enrichment Classes & Rooms" : "Proposed Enrichment Schedule"}</h3>
+          <p className="mb-4 text-xs text-slate-400">{mode === "principal" ? "Day, class, and room — confirmed and proposed classes." : "Draft for review — subject to vendor confirmation."}</p>
+          {mode === "principal" ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-400"><th className="py-2 pr-4 font-semibold">Day</th><th className="py-2 pr-4 font-semibold">Class</th><th className="py-2 font-semibold">Room</th></tr></thead>
+                <tbody>
+                  {rows.map((c) => (
+                    <tr key={c.id} className="border-b border-slate-50">
+                      <td className="py-2 pr-4 font-medium text-slate-700">{c.day}</td>
+                      <td className="py-2 pr-4 text-slate-800"><span className="inline-flex items-center gap-1.5">{c.name} <StatusBadge status={c.status} /></span></td>
+                      <td className="py-2 text-slate-600">{c.room || "TBD"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="overflow-x-auto"><ClassTable rows={rows} showStatus /></div>
+          )}
           {rows.length === 0 && <p className="py-6 text-center text-sm text-slate-400">Nothing to show yet.</p>}
         </div>
       )}
@@ -1509,6 +1536,7 @@ export default function EnrichmentBoard() {
   const toggleConfirm = (id) => updateSeason(ownerId(id), (list) => list.map((c) => (c.id === id ? { ...c, status: c.status === "confirmed" ? "proposed" : "confirmed" } : c)));
   const setClassVendors = (id, vendors) => updateSeason(ownerId(id), (list) => list.map((c) => (c.id === id ? { ...c, vendors } : c)));
   const setSeasonRooms = (rooms) => setData((d) => ({ ...d, seasons: d.seasons.map((s) => (s.editable ? { ...s, rooms } : s)) }));
+  const setRelevantRooms = (relevantRooms) => setData((d) => ({ ...d, seasons: d.seasons.map((s) => (s.id === season.id ? { ...s, relevantRooms } : s)) }));
   const renameRoom = (oldName, newName) => {
     const nn = newName.trim(); if (!nn) return;
     setData((d) => ({ ...d, seasons: d.seasons.map((s) => {
@@ -1627,7 +1655,7 @@ export default function EnrichmentBoard() {
             )}
             {tab === "calendar" && <CalendarView />}
             {tab === "dates" && <DatesView season={season} />}
-            {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} onRooms={setSeasonRooms} onRename={renameRoom} canEdit />}
+            {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} relevantRooms={season.relevantRooms || []} onRooms={setSeasonRooms} onRename={renameRoom} onRelevant={setRelevantRooms} seasonName={season.name} canEdit />}
             {tab === "insights" && <CoveragePanel classes={classes} />}
             {tab === "vendors" && <VendorsView classes={classes} onClassVendors={setClassVendors} onEdit={setForm} />}
             {tab === "feedback" && <FeedbackView />}
@@ -1649,7 +1677,7 @@ export default function EnrichmentBoard() {
                 <PlanBoard classes={classes} readOnly showStatus />
               </div>
             )}
-            {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} onRooms={() => {}} onRename={() => {}} canEdit={false} />}
+            {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} relevantRooms={season.relevantRooms || []} onRooms={() => {}} onRename={() => {}} onRelevant={() => {}} seasonName={season.name} canEdit={false} />}
             {tab === "insights" && <CoveragePanel classes={classes} />}
           </>
         )}
