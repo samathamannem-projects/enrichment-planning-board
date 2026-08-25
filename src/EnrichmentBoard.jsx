@@ -115,7 +115,8 @@ function suggestVendor(name) {
 
 /* rooms + conflicts + preference tiers */
 const toMin = (t) => { if (!t) return null; const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-const sameRoom = (x, y) => !!x && !!y && x.trim().toLowerCase() === y.trim().toLowerCase();
+const normRoom = (s) => (s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+const sameRoom = (x, y) => !!x && !!y && normRoom(x) === normRoom(y);
 function timesOverlap(a, b) {
   const as = toMin(a.start), ae = toMin(a.end), bs = toMin(b.start), be = toMin(b.end);
   if (as == null || ae == null || bs == null || be == null) return true;
@@ -131,7 +132,7 @@ function roomConflicts(classes) {
 }
 const KNOWN_ROOMS = [...new Set(HISTORICAL_RAW.flatMap((s) => s.classes.map((c) => c.room)).map((r) => (r || "").trim()).filter(Boolean))].sort();
 const PREFERRED_ROOMS = ["118", "Art Room", "Gym", "Library", "Portable Class", "Field"];
-const FALL2026_ROOMS = ["Art & Science Room", "Gym", "Music Room", "124", "126", "213", "Portable Classroom 376"];
+const FALL2026_ROOMS = ["Art and Science Room", "Gym", "Music Room", "124", "126", "213", "Portable Classroom 376"];
 const TIER_LABELS = ["Preferred", "Second choice", "Last resort", "Other"];
 function roomTier(name) {
   const n = (name || "").toLowerCase();
@@ -180,7 +181,7 @@ const uniq = (a) => [...new Set(a)];
 // De-dupe rooms the way sameRoom compares them (case/space-insensitive), keeping the first spelling.
 const uniqRooms = (list) => {
   const seen = new Set(); const out = [];
-  for (const r of list || []) { if (!r) continue; const k = r.trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(r.trim()); } }
+  for (const r of list || []) { if (!r) continue; const k = normRoom(r); if (!seen.has(k)) { seen.add(k); out.push(r.trim()); } }
   return out;
 };
 const MUSIC_NAMES = new Set((HISTORICAL_RAW.find((s) => s.yearLong)?.classes || []).map((c) => c.name));
@@ -532,7 +533,7 @@ function RoomsView({ classes, rooms, relevantRooms, onRooms, onRename, onRelevan
   const [newRoom, setNewRoom] = useState("");
   const used = [...new Set(classes.map((c) => c.room).filter(Boolean))];
   const allRooms = uniqRooms([...(rooms || []), ...used]).sort(byTier);
-  const relevant = (relevantRooms && relevantRooms.length) ? relevantRooms.slice().sort((a, b) => a.localeCompare(b)) : allRooms;
+  const relevant = (relevantRooms && relevantRooms.length) ? uniqRooms(relevantRooms.map((r) => allRooms.find((x) => sameRoom(x, r)) || r)).sort((a, b) => a.localeCompare(b)) : allRooms;
   const isRel = (r) => (relevantRooms || []).some((x) => sameRoom(x, r));
   const toggleRel = (r) => { const cur = relevantRooms || []; onRelevant(cur.some((x) => sameRoom(x, r)) ? cur.filter((x) => !sameRoom(x, r)) : [...cur, r]); };
   const conflicts = roomConflicts(classes);
