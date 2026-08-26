@@ -1703,18 +1703,24 @@ export default function EnrichmentBoard() {
             <div className="mb-4">{signInBar}</div>
             <div className="mb-5 inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
               <TabBtn id="plan" icon={LayoutGrid} label="Plan" />
+              <TabBtn id="calendar" icon={CalendarDays} label="Calendar" />
+              <TabBtn id="dates" icon={Flag} label="Dates" />
               <TabBtn id="rooms" icon={DoorOpen} label="Rooms" />
               <TabBtn id="insights" icon={Scale} label="Insights" />
+              <TabBtn id="season" icon={CheckCircle2} label="Season" />
             </div>
-            {tab === "vendors" || tab === "feedback" || tab === "season" || tab === "share" ? <p className="text-sm text-slate-400">Sign in to view this.</p> : null}
+            {tab === "vendors" || tab === "feedback" || tab === "share" ? <p className="text-sm text-slate-400">Sign in to view this.</p> : null}
             {tab === "plan" && (
               <div className={CARD + " p-4"}>
                 {classes.length === 0 && <p className="mb-2 text-center text-sm text-slate-400">This season doesn't have any classes yet.</p>}
                 <PlanBoard classes={classes} readOnly showStatus />
               </div>
             )}
+            {tab === "calendar" && <CalendarView />}
+            {tab === "dates" && <DatesView season={season} />}
             {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} relevantRooms={season.relevantRooms || []} onRooms={() => {}} onRename={() => {}} onRelevant={() => {}} seasonName={season.name} canEdit={false} />}
             {tab === "insights" && <CoveragePanel classes={classes} />}
+            {tab === "season" && <SeasonView classes={classes} />}
           </>
         )}
       </div>
