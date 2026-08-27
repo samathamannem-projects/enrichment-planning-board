@@ -726,6 +726,14 @@ export const SEASON_DATES = {
       "2027-01-28": "Half-day elementary conferences",
       "2027-01-29": "Half-day elementary conferences",
       "2027-06-16": "Half day (last day of school)"
+    },
+    "makeup": {
+      "Fall 2026": [
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-17",
+        "2026-12-18"
+      ]
     }
   }
 };
