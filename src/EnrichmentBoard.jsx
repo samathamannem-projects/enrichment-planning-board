@@ -3,7 +3,7 @@ import {
   LayoutGrid, Store, CheckCircle2, Share2, Plus, Pencil, Trash2, X, Check, Clock,
   MapPin, AlertTriangle, ArrowUp, Printer, Copy, Star, ChevronRight, History, User,
   Lock, LogOut, Cloud, Music, DoorOpen, GraduationCap, Scale, MessageSquare, Search, ChevronDown,
-  CalendarDays, Flag, Mail,
+  CalendarDays, Flag, Mail, Users, Phone,
 } from "lucide-react";
 import { HISTORICAL_RAW } from "./historicalSeasons.js";
 import { SEASON_DATES } from "./seasonDates.js";
@@ -716,6 +716,120 @@ function FeedbackCard({ f }) {
     </div>
   );
 }
+const COMMIT_LABEL = { one: "One class", half: "Half the classes", all: "All classes (season)" };
+function ChaperonesView({ classes, seasonName }) {
+  const [rows, setRows] = useState(null); // null = loading
+  const [err, setErr] = useState("");
+  const [form, setForm] = useState(null); // { classId, className, name, commitment, email, phone, status }
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (!supabaseEnabled) { setRows([]); return; }
+      const { data, error } = await supabase.from("class_chaperones").select("*").order("updated_at", { ascending: true });
+      if (!alive) return;
+      if (error) { setErr(error.message); setRows([]); } else setRows(data || []);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const byClass = {};
+  (rows || []).forEach((r) => { (byClass[r.class_id] = byClass[r.class_id] || []).push(r); });
+
+  const openAdd = (c) => setForm({ classId: c.id, className: c.name, name: "", commitment: "one", email: "", phone: "", status: "finalizing" });
+
+  const save = async () => {
+    if (!form || busy) return;
+    setBusy(true);
+    const row = { season: seasonName, class_id: form.classId, class_name: form.className, name: form.name.trim(), commitment: form.commitment, email: form.email.trim(), phone: form.phone.trim(), status: form.status };
+    const { data, error } = await supabase.from("class_chaperones").insert(row).select().single();
+    setBusy(false);
+    if (error) { setErr(error.message); return; }
+    setRows((r) => [...(r || []), data]);
+    setForm(null);
+  };
+  const toggleStatus = async (r) => {
+    const next = r.status === "agreed" ? "finalizing" : "agreed";
+    const { data, error } = await supabase.from("class_chaperones").update({ status: next, updated_at: new Date().toISOString() }).eq("id", r.id).select().single();
+    if (!error && data) setRows((rs) => rs.map((x) => (x.id === r.id ? data : x)));
+  };
+  const del = async (r) => {
+    const { error } = await supabase.from("class_chaperones").delete().eq("id", r.id);
+    if (!error) setRows((rs) => rs.filter((x) => x.id !== r.id));
+  };
+
+  const totalNeeded = classes.length;
+  const covered = classes.filter((c) => (byClass[c.id] || []).length > 0).length;
+
+  return (
+    <div className="space-y-4">
+      <div className={CARD + " p-4"}>
+        <SectionHead icon={Users} title={`Chaperones — ${seasonName}`} hint="Private to signed-in staff. Parent emails and phone numbers are stored in a separate sign-in-only table and are never shown on the public board." />
+        {rows !== null && !err && <p className="mt-1 text-sm text-slate-500">{covered} of {totalNeeded} classes have a chaperone listed. A class needs at least one to run.</p>}
+      </div>
+      {rows === null && <p className="py-10 text-center text-slate-400">Loading chaperones…</p>}
+      {err && <div className={CARD + " p-4 text-sm text-red-600"}>Couldn't load chaperones: {err}</div>}
+      {rows !== null && !err && classes.map((c) => {
+        const list = byClass[c.id] || [];
+        const open = form && form.classId === c.id;
+        return (
+          <div key={c.id} className={CARD + " p-4"}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-semibold text-slate-800">{c.name}</div>
+                <div className="text-xs text-slate-500">{c.day} · {fmtTime(c.start)}{c.room ? ` · ${c.room}` : ""} · {gradeText(c)}</div>
+              </div>
+              <button onClick={() => openAdd(c)} className={BTN_GHOST}><Plus size={14} /> Chaperone</button>
+            </div>
+
+            {list.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {list.map((r) => (
+                  <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
+                    <span className="font-medium text-slate-800">{r.name || "—"}</span>
+                    <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{COMMIT_LABEL[r.commitment] || r.commitment}</span>
+                    {r.email && <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Mail size={12} />{r.email}</a>}
+                    {r.phone && <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Phone size={12} />{r.phone}</a>}
+                    <button onClick={() => toggleStatus(r)} title="Click to toggle" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${r.status === "agreed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                      {r.status === "agreed" ? "✓ Agreed" : "Finalizing"}
+                    </button>
+                    <button onClick={() => del(r)} title="Remove" className="text-slate-300 hover:text-red-500"><Trash2 size={14} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {open && (
+              <div className="mt-3 grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50 p-3 sm:grid-cols-2">
+                <input className={INPUT} placeholder="Parent name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <select className={INPUT} value={form.commitment} onChange={(e) => setForm({ ...form, commitment: e.target.value })}>
+                  <option value="one">One class</option>
+                  <option value="half">Half the classes</option>
+                  <option value="all">All classes (whole season)</option>
+                </select>
+                <input className={INPUT} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <input className={INPUT} placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <select className={INPUT + " sm:col-span-2"} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  <option value="finalizing">Still finalizing / in contact</option>
+                  <option value="agreed">Agreed / confirmed</option>
+                </select>
+                <div className="flex items-center gap-2 sm:col-span-2">
+                  <button onClick={save} disabled={busy || !form.name.trim()} className={BTN}><Check size={14} /> Save chaperone</button>
+                  <button onClick={() => setForm(null)} className={BTN_GHOST}><X size={14} /> Cancel</button>
+                </div>
+              </div>
+            )}
+
+            {list.length === 0 && !open && <p className="mt-2 text-xs text-amber-600">No chaperone yet — this class needs one to run.</p>}
+          </div>
+        );
+      })}
+      {rows !== null && !err && classes.length === 0 && <p className="py-10 text-center text-slate-400">No classes in this season yet.</p>}
+    </div>
+  );
+}
+
 function FeedbackView() {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState(null);   // null = loading
@@ -1663,6 +1777,7 @@ export default function EnrichmentBoard() {
               <TabBtn id="rooms" icon={DoorOpen} label="Rooms" badge={conflicts.length} />
               <TabBtn id="insights" icon={Scale} label="Insights" />
               <TabBtn id="vendors" icon={Store} label="Vendors" badge={needVendor} />
+              <TabBtn id="chaperones" icon={Users} label="Chaperones" />
               <TabBtn id="feedback" icon={MessageSquare} label="Feedback" />
               <TabBtn id="season" icon={CheckCircle2} label="Season" />
               <TabBtn id="share" icon={Share2} label="Share" />
@@ -1694,6 +1809,7 @@ export default function EnrichmentBoard() {
             {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} relevantRooms={season.relevantRooms || []} onRooms={setSeasonRooms} onRename={renameRoom} onRelevant={setRelevantRooms} seasonName={season.name} canEdit />}
             {tab === "insights" && <CoveragePanel classes={classes} />}
             {tab === "vendors" && <VendorsView classes={classes} onClassVendors={setClassVendors} onEdit={setForm} />}
+            {tab === "chaperones" && <ChaperonesView classes={classes} seasonName={season.name} />}
             {tab === "feedback" && <FeedbackView />}
             {tab === "season" && <SeasonView classes={classes} />}
             {tab === "share" && <ShareView classes={classes} seasonName={season.name} />}
