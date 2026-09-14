@@ -717,10 +717,11 @@ function FeedbackCard({ f }) {
   );
 }
 const COMMIT_LABEL = { one: "One class", half: "Half the classes", all: "All classes (season)" };
+const BENCH_ID = "__bench__";
 function ChaperonesView({ classes, seasonName }) {
   const [rows, setRows] = useState(null); // null = loading
   const [err, setErr] = useState("");
-  const [form, setForm] = useState(null); // { classId, className, name, commitment, email, phone, status }
+  const [form, setForm] = useState(null); // { kind, classId, className, name, commitment, email, phone, status, notes }
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -736,17 +737,27 @@ function ChaperonesView({ classes, seasonName }) {
 
   const byClass = {};
   (rows || []).forEach((r) => { (byClass[r.class_id] = byClass[r.class_id] || []).push(r); });
+  const bench = byClass[BENCH_ID] || [];
 
-  const openAdd = (c) => setForm({ classId: c.id, className: c.name, name: "", commitment: "one", email: "", phone: "", status: "finalizing" });
+  const openAdd = (c) => setForm({ kind: "class", classId: c.id, className: c.name, name: "", commitment: "one", email: "", phone: "", status: "finalizing", notes: "" });
+  const openBench = () => setForm({ kind: "bench", classId: BENCH_ID, className: "On-call bench", name: "", commitment: "all", email: "", phone: "", status: "agreed", notes: "" });
+  const openEdit = (r) => setForm({ kind: r.class_id === BENCH_ID ? "bench" : "class", editId: r.id, classId: r.class_id, className: r.class_name, name: r.name || "", commitment: r.commitment || "one", email: r.email || "", phone: r.phone || "", status: r.status || "finalizing", notes: r.notes || "" });
 
   const save = async () => {
     if (!form || busy) return;
     setBusy(true);
-    const row = { season: seasonName, class_id: form.classId, class_name: form.className, name: form.name.trim(), commitment: form.commitment, email: form.email.trim(), phone: form.phone.trim(), status: form.status };
-    const { data, error } = await supabase.from("class_chaperones").insert(row).select().single();
-    setBusy(false);
-    if (error) { setErr(error.message); return; }
-    setRows((r) => [...(r || []), data]);
+    const row = { season: seasonName, class_id: form.classId, class_name: form.className, name: form.name.trim(), commitment: form.commitment, email: form.email.trim(), phone: form.phone.trim(), status: form.status, notes: (form.notes || "").trim(), updated_at: new Date().toISOString() };
+    if (form.editId) {
+      const { data, error } = await supabase.from("class_chaperones").update(row).eq("id", form.editId).select().single();
+      setBusy(false);
+      if (error) { setErr(error.message); return; }
+      setRows((rs) => rs.map((x) => (x.id === form.editId ? data : x)));
+    } else {
+      const { data, error } = await supabase.from("class_chaperones").insert(row).select().single();
+      setBusy(false);
+      if (error) { setErr(error.message); return; }
+      setRows((rs) => [...(rs || []), data]);
+    }
     setForm(null);
   };
   const toggleStatus = async (r) => {
@@ -759,20 +770,68 @@ function ChaperonesView({ classes, seasonName }) {
     if (!error) setRows((rs) => rs.filter((x) => x.id !== r.id));
   };
 
-  const totalNeeded = classes.length;
   const covered = classes.filter((c) => (byClass[c.id] || []).length > 0).length;
+  const isBench = (r) => r.class_id === BENCH_ID;
+  const statusText = (r) => (r.status === "agreed" ? (isBench(r) ? "\u2713 Available" : "\u2713 Agreed") : (isBench(r) ? "Confirming" : "Finalizing"));
+
+  const renderRow = (r) => (
+    <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
+      <span className="font-medium text-slate-800">{r.name || "\u2014"}</span>
+      {!isBench(r) && <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{COMMIT_LABEL[r.commitment] || r.commitment}</span>}
+      {r.notes && <span className="text-xs text-slate-500">{r.notes}</span>}
+      {r.email && <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Mail size={12} />{r.email}</a>}
+      {r.phone && <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Phone size={12} />{r.phone}</a>}
+      <button onClick={() => toggleStatus(r)} title="Click to toggle" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${r.status === "agreed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{statusText(r)}</button>
+      <button onClick={() => openEdit(r)} title="Edit" className="text-slate-300 hover:text-indigo-600"><Pencil size={13} /></button>
+      <button onClick={() => del(r)} title="Remove" className="text-slate-300 hover:text-red-500"><Trash2 size={14} /></button>
+    </div>
+  );
+
+  const renderForm = (matchClassId) => (form && form.classId === matchClassId ? (
+    <div className="mt-3 grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50 p-3 sm:grid-cols-2">
+      <div className="text-xs font-semibold text-slate-500 sm:col-span-2">{form.editId ? "Edit details" : "New chaperone"}</div>
+      <input className={INPUT} placeholder="Parent / volunteer name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      {form.kind === "class"
+        ? <select className={INPUT} value={form.commitment} onChange={(e) => setForm({ ...form, commitment: e.target.value })}><option value="one">One class</option><option value="half">Half the classes</option><option value="all">All classes (whole season)</option></select>
+        : <input className={INPUT} placeholder="Availability \u2014 e.g. Mon/Tue, 1 day notice" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />}
+      <input className={INPUT} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+      <input className={INPUT} placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+      <select className={INPUT + " sm:col-span-2"} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+        {form.kind === "bench"
+          ? <><option value="agreed">Approved &amp; available</option><option value="finalizing">Still confirming</option></>
+          : <><option value="finalizing">Still finalizing / in contact</option><option value="agreed">Agreed / confirmed</option></>}
+      </select>
+      <div className="flex items-center gap-2 sm:col-span-2">
+        <button onClick={save} disabled={busy || !form.name.trim()} className={BTN}><Check size={14} /> Save</button>
+        <button onClick={() => setForm(null)} className={BTN_GHOST}><X size={14} /> Cancel</button>
+      </div>
+    </div>
+  ) : null);
 
   return (
     <div className="space-y-4">
       <div className={CARD + " p-4"}>
-        <SectionHead icon={Users} title={`Chaperones — ${seasonName}`} hint="Private to signed-in staff. Parent emails and phone numbers are stored in a separate sign-in-only table and are never shown on the public board." />
-        {rows !== null && !err && <p className="mt-1 text-sm text-slate-500">{covered} of {totalNeeded} classes have a chaperone listed. A class needs at least one to run.</p>}
+        <SectionHead icon={Users} title={`Chaperones \u2014 ${seasonName}`} hint="Private to signed-in staff. Parent emails and phone numbers are stored in a separate sign-in-only table and are never shown on the public board." />
+        {rows !== null && !err && <p className="mt-1 text-sm text-slate-500">{covered} of {classes.length} classes have a chaperone listed. A class needs at least one to run.</p>}
       </div>
-      {rows === null && <p className="py-10 text-center text-slate-400">Loading chaperones…</p>}
+
+      {rows === null && <p className="py-10 text-center text-slate-400">Loading chaperones\u2026</p>}
       {err && <div className={CARD + " p-4 text-sm text-red-600"}>Couldn't load chaperones: {err}</div>}
+
+      {rows !== null && !err && (
+        <div className={CARD + " border-indigo-200 p-4"}>
+          <div className="flex items-start justify-between gap-2">
+            <SectionHead icon={Users} title="On-call bench" hint="General backup chaperones available at short notice \u2014 not tied to any class. Pull from here when a class is short a parent." />
+            <button onClick={openBench} className={BTN_GHOST + " shrink-0"}><Plus size={14} /> Add</button>
+          </div>
+          {bench.length > 0 && <div className="mt-3 space-y-2">{bench.map(renderRow)}</div>}
+          {renderForm(BENCH_ID)}
+          {bench.length === 0 && !(form && form.classId === BENCH_ID) && <p className="mt-2 text-xs text-slate-400">No backup chaperones yet \u2014 add people who can step in on short notice.</p>}
+        </div>
+      )}
+
       {rows !== null && !err && classes.map((c) => {
         const list = byClass[c.id] || [];
-        const open = form && form.classId === c.id;
         return (
           <div key={c.id} className={CARD + " p-4"}>
             <div className="flex items-start justify-between gap-2">
@@ -780,48 +839,11 @@ function ChaperonesView({ classes, seasonName }) {
                 <div className="font-semibold text-slate-800">{c.name}</div>
                 <div className="text-xs text-slate-500">{c.day} · {fmtTime(c.start)}{c.room ? ` · ${c.room}` : ""} · {gradeText(c)}</div>
               </div>
-              <button onClick={() => openAdd(c)} className={BTN_GHOST}><Plus size={14} /> Chaperone</button>
+              <button onClick={() => openAdd(c)} className={BTN_GHOST + " shrink-0"}><Plus size={14} /> Chaperone</button>
             </div>
-
-            {list.length > 0 && (
-              <div className="mt-3 space-y-2">
-                {list.map((r) => (
-                  <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
-                    <span className="font-medium text-slate-800">{r.name || "—"}</span>
-                    <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{COMMIT_LABEL[r.commitment] || r.commitment}</span>
-                    {r.email && <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Mail size={12} />{r.email}</a>}
-                    {r.phone && <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Phone size={12} />{r.phone}</a>}
-                    <button onClick={() => toggleStatus(r)} title="Click to toggle" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${r.status === "agreed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                      {r.status === "agreed" ? "✓ Agreed" : "Finalizing"}
-                    </button>
-                    <button onClick={() => del(r)} title="Remove" className="text-slate-300 hover:text-red-500"><Trash2 size={14} /></button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {open && (
-              <div className="mt-3 grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50 p-3 sm:grid-cols-2">
-                <input className={INPUT} placeholder="Parent name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                <select className={INPUT} value={form.commitment} onChange={(e) => setForm({ ...form, commitment: e.target.value })}>
-                  <option value="one">One class</option>
-                  <option value="half">Half the classes</option>
-                  <option value="all">All classes (whole season)</option>
-                </select>
-                <input className={INPUT} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                <input className={INPUT} placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                <select className={INPUT + " sm:col-span-2"} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                  <option value="finalizing">Still finalizing / in contact</option>
-                  <option value="agreed">Agreed / confirmed</option>
-                </select>
-                <div className="flex items-center gap-2 sm:col-span-2">
-                  <button onClick={save} disabled={busy || !form.name.trim()} className={BTN}><Check size={14} /> Save chaperone</button>
-                  <button onClick={() => setForm(null)} className={BTN_GHOST}><X size={14} /> Cancel</button>
-                </div>
-              </div>
-            )}
-
-            {list.length === 0 && !open && <p className="mt-2 text-xs text-amber-600">No chaperone yet — this class needs one to run.</p>}
+            {list.length > 0 && <div className="mt-3 space-y-2">{list.map(renderRow)}</div>}
+            {renderForm(c.id)}
+            {list.length === 0 && !(form && form.classId === c.id) && <p className="mt-2 text-xs text-amber-600">No chaperone yet \u2014 this class needs one to run.</p>}
           </div>
         );
       })}
