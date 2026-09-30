@@ -718,22 +718,33 @@ function FeedbackCard({ f }) {
 }
 const COMMIT_LABEL = { one: "One class", half: "Half the classes", all: "All classes (season)" };
 const BENCH_ID = "__bench__";
-function ChaperonesView({ classes, seasonName }) {
-  const [rows, setRows] = useState(null); // null = loading
+function ChaperonesView({ classes, seasonName, readOnly = false, initialRows = null }) {
+  const [rows, setRows] = useState(initialRows); // null = loading
   const [err, setErr] = useState("");
   const [form, setForm] = useState(null); // { kind, classId, className, name, commitment, email, phone, status, notes }
   const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState(null);   // staff-managed public view-only PIN
+  const [pinMsg, setPinMsg] = useState("");
 
   useEffect(() => {
+    if (initialRows !== null) return; // read-only view is handed its rows
     let alive = true;
     (async () => {
       if (!supabaseEnabled) { setRows([]); return; }
       const { data, error } = await supabase.from("class_chaperones").select("*").order("updated_at", { ascending: true });
       if (!alive) return;
       if (error) { setErr(error.message); setRows([]); } else setRows(data || []);
+      const cfg = await supabase.from("app_config").select("value").eq("key", "chaperone_pin").maybeSingle();
+      if (alive && !cfg.error && cfg.data) setPin(cfg.data.value || "");
     })();
     return () => { alive = false; };
   }, []);
+
+  const savePin = async () => {
+    setPinMsg("");
+    const { error } = await supabase.from("app_config").update({ value: (pin || "").trim() }).eq("key", "chaperone_pin");
+    setPinMsg(error ? "Couldn't save PIN." : "Saved.");
+  };
 
   const byClass = {};
   (rows || []).forEach((r) => { (byClass[r.class_id] = byClass[r.class_id] || []).push(r); });
@@ -772,28 +783,32 @@ function ChaperonesView({ classes, seasonName }) {
 
   const covered = classes.filter((c) => (byClass[c.id] || []).length > 0).length;
   const isBench = (r) => r.class_id === BENCH_ID;
-  const statusText = (r) => (r.status === "agreed" ? (isBench(r) ? "\u2713 Available" : "\u2713 Agreed") : (isBench(r) ? "Confirming" : "Finalizing"));
+  const statusText = (r) => (r.status === "agreed" ? (isBench(r) ? "✓ Available" : "✓ Agreed") : (isBench(r) ? "Confirming" : "Finalizing"));
 
   const renderRow = (r) => (
     <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
-      <span className="font-medium text-slate-800">{r.name || "\u2014"}</span>
+      <span className="font-medium text-slate-800">{r.name || "—"}</span>
       {!isBench(r) && <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{COMMIT_LABEL[r.commitment] || r.commitment}</span>}
       {r.notes && <span className="text-xs text-slate-500">{r.notes}</span>}
       {r.email && <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Mail size={12} />{r.email}</a>}
       {r.phone && <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><Phone size={12} />{r.phone}</a>}
-      <button onClick={() => toggleStatus(r)} title="Click to toggle" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${r.status === "agreed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{statusText(r)}</button>
-      <button onClick={() => openEdit(r)} title="Edit" className="text-slate-300 hover:text-indigo-600"><Pencil size={13} /></button>
-      <button onClick={() => del(r)} title="Remove" className="text-slate-300 hover:text-red-500"><Trash2 size={14} /></button>
+      {readOnly
+        ? <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${r.status === "agreed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{statusText(r)}</span>
+        : <>
+            <button onClick={() => toggleStatus(r)} title="Click to toggle" className={`ml-auto rounded-full px-2 py-0.5 text-xs font-semibold ${r.status === "agreed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{statusText(r)}</button>
+            <button onClick={() => openEdit(r)} title="Edit" className="text-slate-300 hover:text-indigo-600"><Pencil size={13} /></button>
+            <button onClick={() => del(r)} title="Remove" className="text-slate-300 hover:text-red-500"><Trash2 size={14} /></button>
+          </>}
     </div>
   );
 
-  const renderForm = (matchClassId) => (form && form.classId === matchClassId ? (
+  const renderForm = (matchClassId) => (!readOnly && form && form.classId === matchClassId ? (
     <div className="mt-3 grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50 p-3 sm:grid-cols-2">
       <div className="text-xs font-semibold text-slate-500 sm:col-span-2">{form.editId ? "Edit details" : "New chaperone"}</div>
       <input className={INPUT} placeholder="Parent / volunteer name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
       {form.kind === "class"
         ? <select className={INPUT} value={form.commitment} onChange={(e) => setForm({ ...form, commitment: e.target.value })}><option value="one">One class</option><option value="half">Half the classes</option><option value="all">All classes (whole season)</option></select>
-        : <input className={INPUT} placeholder="Availability \u2014 e.g. Mon/Tue, 1 day notice" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />}
+        : <input className={INPUT} placeholder="Availability — e.g. Mon/Tue, 1 day notice" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />}
       <input className={INPUT} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
       <input className={INPUT} placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
       <select className={INPUT + " sm:col-span-2"} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
@@ -811,22 +826,30 @@ function ChaperonesView({ classes, seasonName }) {
   return (
     <div className="space-y-4">
       <div className={CARD + " p-4"}>
-        <SectionHead icon={Users} title={`Chaperones \u2014 ${seasonName}`} hint="Private to signed-in staff. Parent emails and phone numbers are stored in a separate sign-in-only table and are never shown on the public board." />
+        <SectionHead icon={Users} title={`Chaperones — ${seasonName}`} hint={readOnly ? "View-only. Please keep parent contact details within the PTSA." : "Parent emails and phone numbers live in a separate sign-in-only table. Signed-out visitors can see this list only with the view-only PIN below."} />
         {rows !== null && !err && <p className="mt-1 text-sm text-slate-500">{covered} of {classes.length} classes have a chaperone listed. A class needs at least one to run.</p>}
+        {!readOnly && pin !== null && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            <span className="text-sm font-medium text-slate-600">View-only PIN for non-staff:</span>
+            <input className={INPUT + " w-28"} value={pin} onChange={(e) => setPin(e.target.value)} />
+            <button onClick={savePin} className={BTN_GHOST}><Check size={14} /> Save PIN</button>
+            {pinMsg && <span className="text-xs text-slate-500">{pinMsg}</span>}
+          </div>
+        )}
       </div>
 
-      {rows === null && <p className="py-10 text-center text-slate-400">Loading chaperones\u2026</p>}
+      {rows === null && <p className="py-10 text-center text-slate-400">Loading chaperones…</p>}
       {err && <div className={CARD + " p-4 text-sm text-red-600"}>Couldn't load chaperones: {err}</div>}
 
       {rows !== null && !err && (
         <div className={CARD + " border-indigo-200 p-4"}>
           <div className="flex items-start justify-between gap-2">
-            <SectionHead icon={Users} title="On-call bench" hint="General backup chaperones available at short notice \u2014 not tied to any class. Pull from here when a class is short a parent." />
-            <button onClick={openBench} className={BTN_GHOST + " shrink-0"}><Plus size={14} /> Add</button>
+            <SectionHead icon={Users} title="On-call bench" hint="General backup chaperones available at short notice — not tied to any class. Pull from here when a class is short a parent." />
+            {!readOnly && <button onClick={openBench} className={BTN_GHOST + " shrink-0"}><Plus size={14} /> Add</button>}
           </div>
           {bench.length > 0 && <div className="mt-3 space-y-2">{bench.map(renderRow)}</div>}
           {renderForm(BENCH_ID)}
-          {bench.length === 0 && !(form && form.classId === BENCH_ID) && <p className="mt-2 text-xs text-slate-400">No backup chaperones yet \u2014 add people who can step in on short notice.</p>}
+          {bench.length === 0 && !(form && form.classId === BENCH_ID) && <p className="mt-2 text-xs text-slate-400">No backup chaperones yet — add people who can step in on short notice.</p>}
         </div>
       )}
 
@@ -839,15 +862,42 @@ function ChaperonesView({ classes, seasonName }) {
                 <div className="font-semibold text-slate-800">{c.name}</div>
                 <div className="text-xs text-slate-500">{c.day} · {fmtTime(c.start)}{c.room ? ` · ${c.room}` : ""} · {gradeText(c)}</div>
               </div>
-              <button onClick={() => openAdd(c)} className={BTN_GHOST + " shrink-0"}><Plus size={14} /> Chaperone</button>
+              {!readOnly && <button onClick={() => openAdd(c)} className={BTN_GHOST + " shrink-0"}><Plus size={14} /> Chaperone</button>}
             </div>
             {list.length > 0 && <div className="mt-3 space-y-2">{list.map(renderRow)}</div>}
             {renderForm(c.id)}
-            {list.length === 0 && !(form && form.classId === c.id) && <p className="mt-2 text-xs text-amber-600">No chaperone yet \u2014 this class needs one to run.</p>}
+            {list.length === 0 && !(form && form.classId === c.id) && <p className="mt-2 text-xs text-amber-600">No chaperone yet — this class needs one to run.</p>}
           </div>
         );
       })}
       {rows !== null && !err && classes.length === 0 && <p className="py-10 text-center text-slate-400">No classes in this season yet.</p>}
+    </div>
+  );
+}
+
+function ChaperonesGate({ classes, seasonName }) {
+  const [pin, setPin] = useState("");
+  const [rows, setRows] = useState(null); // null = locked
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!pin.trim() || busy) return;
+    setBusy(true); setErr("");
+    if (!supabaseEnabled) { setBusy(false); setErr("Not available."); return; }
+    const { data, error } = await supabase.rpc("get_chaperones", { p_pin: pin.trim() });
+    setBusy(false);
+    if (error) { setErr("That PIN didn't work. Ask the enrichment coordinator for the view-only PIN."); return; }
+    setRows(data || []);
+  };
+  if (rows !== null) return <ChaperonesView classes={classes} seasonName={seasonName} readOnly initialRows={rows} />;
+  return (
+    <div className={CARD + " mx-auto max-w-sm p-6 text-center"}>
+      <Lock size={22} className="mx-auto mb-2 text-slate-400" />
+      <h3 className="text-lg font-semibold text-slate-800">Chaperones — enter PIN</h3>
+      <p className="mt-1 text-sm text-slate-500">This view is for PTSA volunteers. Ask the enrichment coordinator for the view-only PIN.</p>
+      <input className={INPUT + " mt-4 text-center"} type="password" inputMode="numeric" placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+      {err && <p className="mt-2 text-sm text-red-600">{err}</p>}
+      <button onClick={submit} disabled={busy || !pin.trim()} className={BTN + " mt-3 w-full"}>{busy ? "Checking…" : "View chaperones"}</button>
     </div>
   );
 }
@@ -1845,6 +1895,7 @@ export default function EnrichmentBoard() {
               <TabBtn id="dates" icon={Flag} label="Dates" />
               <TabBtn id="rooms" icon={DoorOpen} label="Rooms" />
               <TabBtn id="insights" icon={Scale} label="Insights" />
+              <TabBtn id="chaperones" icon={Users} label="Chaperones" />
               <TabBtn id="season" icon={CheckCircle2} label="Season" />
             </div>
             {tab === "vendors" || tab === "feedback" || tab === "share" ? <p className="text-sm text-slate-400">Sign in to view this.</p> : null}
@@ -1858,6 +1909,7 @@ export default function EnrichmentBoard() {
             {tab === "dates" && <DatesView season={season} />}
             {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} relevantRooms={season.relevantRooms || []} onRooms={() => {}} onRename={() => {}} onRelevant={() => {}} seasonName={season.name} canEdit={false} />}
             {tab === "insights" && <CoveragePanel classes={classes} />}
+            {tab === "chaperones" && <ChaperonesGate classes={classes} seasonName={season.name} />}
             {tab === "season" && <SeasonView classes={classes} />}
           </>
         )}
