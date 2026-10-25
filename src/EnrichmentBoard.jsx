@@ -3,7 +3,7 @@ import {
   LayoutGrid, Store, CheckCircle2, Share2, Plus, Pencil, Trash2, X, Check, Clock,
   MapPin, AlertTriangle, ArrowUp, Printer, Copy, Star, ChevronRight, History, User,
   Lock, LogOut, Cloud, Music, DoorOpen, GraduationCap, Scale, MessageSquare, Search, ChevronDown,
-  CalendarDays, Flag, Mail, Users, Phone,
+  CalendarDays, Flag, Mail, Users, Phone, Download,
 } from "lucide-react";
 import { HISTORICAL_RAW } from "./historicalSeasons.js";
 import { SEASON_DATES } from "./seasonDates.js";
@@ -161,6 +161,15 @@ const newEnrichmentSeason = () => ({ id: genId(), name: "Fall 2026", editable: t
 const newMusicSeason = () => ({ id: genId(), name: "Music 2026–27", editable: true, kind: "music", classes: [] });
 const newEditableSeasons = () => [newEnrichmentSeason(), newMusicSeason()];
 const editableOf = (d) => d.seasons.filter((s) => s.editable);
+// Editable seasons are either "active" (running now) or "planning" (being built). Older saved data has no phase = planning.
+const phaseOf = (s) => (s.phase === "active" ? "active" : "planning");
+// A brand-new empty enrichment season. Rooms stay shared school-wide; the "relevant rooms" start as a copy of
+// the season it is based on (editable per season) and the one-time migrations are pre-marked so nothing re-seeds.
+const makeSeason = (name, base) => ({
+  id: genId(), name, editable: true, kind: "enrichment", phase: "planning", classes: [],
+  rooms: (base && base.rooms) || undefined, relevantRooms: [...((base && base.relevantRooms) || [])],
+  musicMovedOut: true, relevantSeeded: true, relevantFixed: true, roomsMigrated: true,
+});
 
 // Music classes seed once into the music-planning season (editable, so days/times can change).
 function seedMusic(season) {
@@ -246,7 +255,12 @@ function persistLocal(d) {
 async function cloudLoad(canWrite) {
   const { data: row } = await supabase.from("board_state").select("data").eq("id", "main").maybeSingle();
   if (row && row.data && Array.isArray(row.data.editableSeasons) && row.data.editableSeasons.length) {
-    return combine(row.data.editableSeasons, row.data.activeSeasonId);
+    const d = combine(row.data.editableSeasons, row.data.activeSeasonId);
+    if (!canWrite) { // signed-out visitors open on the season that is running now
+      const act = d.seasons.find((s) => s.editable && s.kind !== "music" && phaseOf(s) === "active");
+      if (act) d.activeSeasonId = act.id;
+    }
+    return d;
   }
   const eds = newEditableSeasons();
   if (canWrite) await supabase.from("board_state").upsert({ id: "main", data: { editableSeasons: eds, activeSeasonId: eds[0].id } });
@@ -748,7 +762,7 @@ function ChaperonesView({ classes, seasonName, readOnly = false, initialRows = n
 
   const byClass = {};
   (rows || []).forEach((r) => { (byClass[r.class_id] = byClass[r.class_id] || []).push(r); });
-  const bench = byClass[BENCH_ID] || [];
+  const bench = (byClass[BENCH_ID] || []).filter((r) => !r.season || r.season === seasonName); // bench is per season
 
   const openAdd = (c) => setForm({ kind: "class", classId: c.id, className: c.name, name: "", commitment: "one", email: "", phone: "", status: "finalizing", notes: "" });
   const openBench = () => setForm({ kind: "bench", classId: BENCH_ID, className: "On-call bench", name: "", commitment: "all", email: "", phone: "", status: "agreed", notes: "" });
@@ -1718,6 +1732,8 @@ export default function EnrichmentBoard() {
     return () => document.removeEventListener("visibilitychange", flush);
   }, [session]);
 
+  const [newSeasonName, setNewSeasonName] = useState(null); // null = panel closed
+
   const sendLink = async () => {
     if (!email.trim()) return;
     setBusy(true);
@@ -1768,6 +1784,21 @@ export default function EnrichmentBoard() {
       return { ...s, rooms, classes: cls };
     }) }));
   };
+  const setPhase = (sid, phase) => setData((d) => ({ ...d, seasons: d.seasons.map((s) => (s.id === sid ? { ...s, phase } : s)) }));
+  const createSeason = () => {
+    const name = (newSeasonName || "").trim();
+    if (!name) return;
+    if (data.seasons.some((s) => s.name.trim().toLowerCase() === name.toLowerCase())) { alert(`A season named "${name}" already exists.`); return; }
+    const base = season.kind !== "music" ? season : editableSeasons.find((s) => s.kind !== "music");
+    const ns = makeSeason(name, base);
+    setData((d) => ({ ...d, seasons: [...d.seasons, ns], activeSeasonId: ns.id }));
+    setNewSeasonName(null); setTab("plan");
+  };
+  const downloadBackup = () => {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), editableSeasons: editableOf(data), activeSeasonId: data.activeSeasonId }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `enrichment-board-backup-${new Date().toLocaleDateString("en-CA")}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   const dropCell = (day, type) => {
     if (!dragId) { setDragId(null); return; }
     if (musicIds.has(dragId)) updateSeason(musicSeason.id, (list) => list.map((c) => (c.id === dragId ? { ...c, day } : c)));  // music stays Music
@@ -1806,7 +1837,7 @@ export default function EnrichmentBoard() {
   );
 
   const subtitle = isCurrent
-    ? (season.kind === "music" ? "Planning the year-round music program" : "Planning the upcoming enrichment season")
+    ? (season.kind === "music" ? "Planning the year-round music program" : phaseOf(season) === "active" ? "Running enrichment season" : "Planning the upcoming enrichment season")
     : "Mann Elementary · read-only record";
 
   return (
@@ -1825,8 +1856,13 @@ export default function EnrichmentBoard() {
           </div>
           <div className="flex items-center gap-2">
             <select value={data.activeSeasonId} onChange={(e) => { setData((d) => ({ ...d, activeSeasonId: e.target.value })); setTab("plan"); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none">
+              {data.seasons.some((s) => s.editable && phaseOf(s) === "active") && (
+                <optgroup label="Active">
+                  {data.seasons.filter((s) => s.editable && phaseOf(s) === "active").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </optgroup>
+              )}
               <optgroup label="Planning">
-                {data.seasons.filter((s) => s.editable).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {data.seasons.filter((s) => s.editable && phaseOf(s) === "planning").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </optgroup>
               <optgroup label="History">
                 {data.seasons.filter((s) => !s.editable).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -1837,6 +1873,26 @@ export default function EnrichmentBoard() {
               : <button onClick={() => firstEditable && setData((d) => ({ ...d, activeSeasonId: firstEditable.id }))} className={BTN}><Lock size={15} /> Staff sign-in</button>)}
           </div>
         </header>
+
+        {canEdit && (
+          <div className="-mt-3 mb-5 flex flex-wrap items-center gap-2">
+            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${phaseOf(season) === "active" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{season.name}: {phaseOf(season) === "active" ? "Active" : "Planning"}</span>
+            <button onClick={() => setPhase(season.id, phaseOf(season) === "active" ? "planning" : "active")} className={BTN_GHOST}>
+              {phaseOf(season) === "active" ? "Move to Planning" : "Move to Active"}
+            </button>
+            {newSeasonName === null
+              ? <button onClick={() => setNewSeasonName("Winter 2027")} className={BTN_GHOST}><Plus size={14} /> New season</button>
+              : (
+                <span className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-2 py-1">
+                  <input className={INPUT} style={{ width: 170 }} value={newSeasonName} onChange={(e) => setNewSeasonName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && createSeason()} placeholder="e.g. Winter 2027" />
+                  <button onClick={createSeason} disabled={!newSeasonName.trim()} className={BTN + " py-1"}><Check size={14} /> Create</button>
+                  <button onClick={() => setNewSeasonName(null)} className={BTN_GHOST + " py-1"}><X size={14} /></button>
+                  <span className="text-xs text-slate-500">Starts empty; other seasons are untouched.</span>
+                </span>
+              )}
+            <button onClick={downloadBackup} title="Download a JSON copy of all editable seasons" className={BTN_GHOST + " ml-auto"}><Download size={14} /> Backup</button>
+          </div>
+        )}
 
         {!isCurrent ? (
           <HistoricalSeason season={season} />
