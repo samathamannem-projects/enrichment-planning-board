@@ -105,7 +105,7 @@ export const SEASON_DATES = {
       "sessionsPerDay": {
         "Mon": 10,
         "Tue": 11,
-        "Wed": 12,
+        "Wed": 11,
         "Thu": 10,
         "Fri": 9
       },
@@ -120,7 +120,7 @@ export const SEASON_DATES = {
         },
         {
           "type": "noclass",
-          "note": "School Conferences (Jan 26, 28, 29)",
+          "note": "School Conferences (Jan 26, 28, 29) — no activities Wed Jan 27",
           "dates": [],
           "weekOf": "2027-01-25"
         },
@@ -363,7 +363,6 @@ export const SEASON_DATES = {
         "2027-01-21",
         "2027-01-22",
         "2027-01-25",
-        "2027-01-27",
         "2027-02-01",
         "2027-02-02",
         "2027-02-03",
