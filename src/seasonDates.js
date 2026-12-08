@@ -648,6 +648,11 @@ export const SEASON_DATES = {
       },
       {
         "start": "2027-03-18",
+        "label": "Math Kangaroo",
+        "type": "school"
+      },
+      {
+        "start": "2027-03-18",
         "label": "PTSA General Meeting",
         "time": "6:30\u20137:30 PM",
         "type": "meeting"
