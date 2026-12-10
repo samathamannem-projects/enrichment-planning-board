@@ -3,7 +3,7 @@ import {
   LayoutGrid, Store, CheckCircle2, Share2, Plus, Pencil, Trash2, X, Check, Clock,
   MapPin, AlertTriangle, ArrowUp, Printer, Copy, Star, ChevronRight, History, User,
   Lock, LogOut, Cloud, Music, DoorOpen, GraduationCap, Scale, MessageSquare, Search, ChevronDown,
-  CalendarDays, Flag, Mail, Users, Phone, Download,
+  CalendarDays, Flag, Mail, Users, Phone, Download, Globe,
 } from "lucide-react";
 import { HISTORICAL_RAW } from "./historicalSeasons.js";
 import { SEASON_DATES } from "./seasonDates.js";
@@ -111,6 +111,64 @@ function suggestVendor(name) {
     if (sc > score) { score = sc; best = k; }
   }
   return score >= 0.72 ? best : null;
+}
+
+
+/* ---------------- potential vendors ---------------- */
+// Public info only (names + websites + what the vendor offered on their application). Contact people, emails and
+// phone numbers are NOT stored in source (this repo is public) — add them in the app, where they live in the database.
+const P_STATUS = {
+  prospect:   { label: "Not contacted", cls: "bg-slate-100 text-slate-600",     dot: "bg-slate-400" },
+  contacted:  { label: "Contacted",     cls: "bg-blue-100 text-blue-700",       dot: "bg-blue-500" },
+  applied:    { label: "Applied",       cls: "bg-violet-100 text-violet-700",   dot: "bg-violet-500" },
+  shortlist:  { label: "Shortlisted",   cls: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500" },
+  declined:   { label: "Not a fit",     cls: "bg-red-100 text-red-600",         dot: "bg-red-500" },
+};
+const P_ORDER = ["prospect", "contacted", "applied", "shortlist", "declined"];
+const POTENTIAL_SEED = [
+  { name: "ThinkAhead Lab", website: "https://www.thinkaheadlab.com", status: "applied", source: "Vendor application, Nov 18 2026",
+    offering: "“Make It Real” 3D Design & Printing (K–5): students design in TinkerCAD and run Bambu Lab A1 Mini printers; 3–4 objects go home. No experience needed.",
+    pricing: "$33 per student per session", format: "60 min · min 10, max 24 students", days: "Any weekday (prefers ~10 classes per session)",
+    notes: "Needs a classroom with a screen, tables and chairs, and 4 power outlets." },
+  { name: "Everlove Academy", website: "https://www.everloveacademy.com", status: "applied", source: "Vendor application, Nov 19 2026",
+    offering: "Public Speaking & Communication (K–2) and Introduction to Debate (3–5); beginner-friendly. Can tailor storytelling / impromptu modules.",
+    pricing: "$28 per student per 60-min session; $35 per 90-min session (final pricing and fees to be agreed)", format: "60 or 90 min · typically 5–15 students", days: "Flexible, any weekday (not confirmed)",
+    notes: "Interested in Winter 2027 if there is availability, otherwise Spring 2027. Final showcase possible. Overlaps with Debate (Best Brains) and public speaking." },
+  { name: "Kodely LLC", website: "https://www.kodely.io", status: "applied", source: "Vendor application, Nov 12 2026",
+    offering: "Little LEGO Inventors (K–2), Rube Goldberg Engineering Lab (1–5), Mini Med School (1–5). Fingerprinted, TB-cleared instructor; materials included; a different class can run each day.",
+    pricing: "$30 per student per hour, materials included", format: "60 or 90 min · min 8, max 20", days: "Mon–Fri",
+    notes: "Offers a parent showcase in the final class and gives a percentage of each program back to the school (scholarships or PTSA choice). Discussed Winter session with Samatha in October." },
+  { name: "Sit and Kit", website: "https://sitandkit.com", status: "applied", source: "Vendor application, Aug 23 2026",
+    offering: "Art class, all grades.", pricing: "$20 + tax", format: "60 min · class size shown as “20-Oct” on the form (likely 10–20)", days: "Mon or Fri (flexible, depends on other schools)", notes: "" },
+  { name: "CreArt Studioz", website: "https://www.creartstudioz.com" },
+  { name: "Coding with Kids", website: "https://www.codingwithkids.com" },
+  { name: "Challenge Island", website: "https://www.challenge-island.com" },
+  { name: "Jim Cogan Storyteller", website: "https://www.jimcoganstoryteller.com" },
+  { name: "Coding Bunnies", website: "https://www.codingbunnies.com" },
+  { name: "The Situation Room", website: "https://thesituationroomwa.com" },
+  { name: "Code Wiz Kirkland", website: "https://www.thecodewiz.com" },
+  { name: "Sticky Fingers Cooking", website: "https://stickyfingerscooking.com/franchise/sammamish" },
+  { name: "CTB Basketball", website: "https://www.ctbbasketball.com" },
+  { name: "Studio East", website: "https://www.studio-east.org" },
+  { name: "DigiPen / Open World", website: "https://www.digipen.edu" },
+  { name: "Source to Sound", website: "https://sourcetosound.org" },
+  { name: "iCode Redmond", website: "https://www.icodeschool.com" },
+  { name: "Noetic Learning", website: "https://www.noetic-learning.com" },
+  { name: "Broadway Bound Kids", website: "https://www.broadwayboundkids.org" },
+];
+const seedPotentialVendors = () => POTENTIAL_SEED.map((v, i) => ({
+  id: "pv" + i, name: v.name, website: v.website || "", status: v.status || "prospect", source: v.source || "Candidate list",
+  offering: v.offering || "", pricing: v.pricing || "", format: v.format || "", days: v.days || "", contact: "", notes: v.notes || "",
+}));
+// Loose name match: same vendor even if spelled a little differently (e.g. "Challenge Island of Greater Seattle").
+function sameVendor(a, b) {
+  const x = normV(a || ""), y = normV(b || "");
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const sx = x.replace(/ /g, ""), sy = y.replace(/ /g, "");
+  if (sx === sy) return true;
+  if (Math.min(sx.length, sy.length) >= 6 && (sx.includes(sy) || sy.includes(sx))) return true;
+  return lev(sx, sy) / Math.max(sx.length, sy.length) <= 0.2;
 }
 
 /* rooms + conflicts + preference tiers */
@@ -226,7 +284,7 @@ function prepareSeason(season) {
   return s;
 }
 
-function combine(editableSeasons, activeSeasonId) {
+function combine(editableSeasons, activeSeasonId, potentialVendors) {
   let seeded = editableSeasons.map(prepareSeason);
   if (!seeded.some((s) => s.kind === "music")) seeded = [...seeded, prepareSeason(newMusicSeason())];
   if (!seeded.some((s) => s.kind === "enrichment" || !s.kind)) seeded = [prepareSeason(newEnrichmentSeason()), ...seeded];
@@ -236,7 +294,7 @@ function combine(editableSeasons, activeSeasonId) {
   seeded = seeded.map((s) => ({ ...s, rooms: sharedRooms }));
   const seasons = [...historicalSeasons(), ...seeded];
   if (!seasons.find((s) => s.id === activeSeasonId)) activeSeasonId = seeded[0]?.id || seasons[0].id;
-  return { seasons, activeSeasonId };
+  return { seasons, activeSeasonId, potentialVendors: Array.isArray(potentialVendors) ? potentialVendors : seedPotentialVendors() };
 }
 function loadLocal() {
   try {
@@ -244,18 +302,18 @@ function loadLocal() {
     if (raw) {
       const p = JSON.parse(raw);
       const editable = p.editableSeasons || (p.seasons ? p.seasons.filter((s) => s.editable) : null);
-      if (editable && editable.length) return combine(editable, p.activeSeasonId);
+      if (editable && editable.length) return combine(editable, p.activeSeasonId, p.potentialVendors);
     }
   } catch (_) {}
   return combine(newEditableSeasons(), null);
 }
 function persistLocal(d) {
-  try { localStorage.setItem(LKEY, JSON.stringify({ editableSeasons: editableOf(d), activeSeasonId: d.activeSeasonId })); } catch (_) {}
+  try { localStorage.setItem(LKEY, JSON.stringify({ editableSeasons: editableOf(d), activeSeasonId: d.activeSeasonId, potentialVendors: d.potentialVendors })); } catch (_) {}
 }
 async function cloudLoad(canWrite) {
   const { data: row } = await supabase.from("board_state").select("data").eq("id", "main").maybeSingle();
   if (row && row.data && Array.isArray(row.data.editableSeasons) && row.data.editableSeasons.length) {
-    const d = combine(row.data.editableSeasons, row.data.activeSeasonId);
+    const d = combine(row.data.editableSeasons, row.data.activeSeasonId, row.data.potentialVendors);
     if (!canWrite) { // signed-out visitors open on the season that is running now
       const act = d.seasons.find((s) => s.editable && s.kind !== "music" && phaseOf(s) === "active");
       if (act) d.activeSeasonId = act.id;
@@ -267,7 +325,7 @@ async function cloudLoad(canWrite) {
   return combine(eds, eds[0].id);
 }
 async function cloudSave(d) {
-  await supabase.from("board_state").upsert({ id: "main", data: { editableSeasons: editableOf(d), activeSeasonId: d.activeSeasonId }, updated_at: new Date().toISOString() });
+  await supabase.from("board_state").upsert({ id: "main", data: { editableSeasons: editableOf(d), activeSeasonId: d.activeSeasonId, potentialVendors: d.potentialVendors }, updated_at: new Date().toISOString() });
 }
 
 /* ---------------- atoms ---------------- */
@@ -1341,13 +1399,22 @@ function CalendarView() {
 }
 
 /* ---------------- vendors ---------------- */
-function VendorsView({ classes, onClassVendors, onEdit }) {
+function VendorsView({ classes, onClassVendors, onEdit, seasons, potential, onPotential }) {
+  const [section, setSection] = useState("class");
   const [show, setShow] = useState(() => new Set(V_ORDER));
   const toggle = (s) => setShow((prev) => { const n = new Set(prev); n.has(s) ? n.delete(s) : n.add(s); return n; });
   const needsSourcing = classes.filter((c) => (c.vendors || []).length === 0);
   const withVendors = classes.filter((c) => (c.vendors || []).length > 0);
+  const seg = (id, label, n) => (
+    <button key={id} onClick={() => setSection(id)} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${section === id ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}>{label}{n != null && <span className={`ml-1.5 text-xs ${section === id ? "text-indigo-200" : "text-slate-400"}`}>{n}</span>}</button>
+  );
   return (
     <div className="space-y-4">
+      <div className={CARD + " inline-flex gap-1 p-1"}>
+        {seg("class", "Vendors by class")}
+        {seg("potential", "Potential vendors", potential.length)}
+      </div>
+      {section === "potential" ? <PotentialVendors seasons={seasons} potential={potential} onChange={onPotential} /> : (<>
       <div className={CARD + " flex flex-wrap items-center gap-2 p-3"}>
         <span className="text-xs font-medium text-slate-500">Show:</span>
         {V_ORDER.map((s) => (
@@ -1368,6 +1435,112 @@ function VendorsView({ classes, onClassVendors, onEdit }) {
       {withVendors.map((c) => <VendorClassBlock key={c.id} c={c} onClassVendors={onClassVendors} show={show} />)}
       {needsSourcing.map((c) => <VendorClassBlock key={c.id} c={c} onClassVendors={onClassVendors} show={show} />)}
       {classes.length === 0 && <p className="py-12 text-center text-slate-400">Add classes on the Plan tab, then line up vendors here.</p>}
+      </>)}
+    </div>
+  );
+}
+
+
+/* Potential vendors: candidate list + who is already running Fall 2026 / Winter 2027 classes. */
+function seasonVendorUse(seasons, re) {
+  const out = [];
+  seasons.filter((s) => s.editable && s.kind !== "music" && re.test(s.name || "")).forEach((s) => {
+    (s.classes || []).forEach((c) => { const fc = firstChoice(c); if (fc && fc.name) out.push({ vendor: fc.name, cls: c.name, day: c.day }); });
+  });
+  // Music classes run year-round and belong to every season.
+  seasons.filter((s) => s.editable && s.kind === "music").forEach((s) => (s.classes || []).forEach((c) => { const fc = firstChoice(c); if (fc && fc.name) out.push({ vendor: fc.name, cls: c.name, day: c.day, year: true }); }));
+  return out;
+}
+function PVField({ label, k, v, ph, wide, onSet }) {
+  return (
+    <label className={wide ? "col-span-2 block" : "block"}><span className="text-[11px] font-medium text-slate-500">{label}</span>
+      <input className={INPUT + " mt-0.5"} placeholder={ph || ""} value={v[k] || ""} onChange={(e) => onSet(v.id, { [k]: e.target.value })} /></label>
+  );
+}
+function PotentialVendors({ seasons, potential, onChange }) {
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [open, setOpen] = useState(null);
+  const fall = seasonVendorUse(seasons, /fall\s*2026/i);
+  const winter = seasonVendorUse(seasons, /winter\s*2027/i);
+  const usesOf = (name, list) => list.filter((u) => sameVendor(u.vendor, name));
+  // Vendors already running Fall/Winter classes that are not on the candidate list yet.
+  const inUseOnly = [];
+  [...fall, ...winter].forEach((u) => {
+    if (!potential.some((p) => sameVendor(p.name, u.vendor)) && !inUseOnly.some((n) => sameVendor(n, u.vendor))) inUseOnly.push(u.vendor);
+  });
+  const upd = (id, patch) => onChange(potential.map((v) => (v.id === id ? { ...v, ...patch } : v)));
+  const rm = (id) => { if (window.confirm("Remove this vendor from the candidate list?")) onChange(potential.filter((v) => v.id !== id)); };
+  const addNew = (name) => { const v = { id: genId(), name: name || "New vendor", website: "", status: "prospect", source: "Added manually", offering: "", pricing: "", format: "", days: "", contact: "", notes: "" }; onChange([...potential, v]); setOpen(v.id); };
+  const ql = q.trim().toLowerCase();
+  const rows = potential.filter((v) => (filter === "all" || v.status === filter) && (!ql || [v.name, v.offering, v.notes, v.website].join(" ").toLowerCase().includes(ql)));
+  const order = (v) => (usesOf(v.name, winter).length + usesOf(v.name, fall).length ? 0 : v.status === "applied" ? 1 : 2);
+  rows.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+  const chip = (u, i, tone) => <span key={i} className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${tone}`}>{u.cls}{u.day ? ` · ${u.day}` : ""}</span>;
+  return (
+    <div className="space-y-4">
+      <div className={CARD + " flex flex-wrap items-center gap-2 p-3"}>
+        <div className="relative min-w-[200px] flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-slate-400" />
+          <input className={INPUT + " pl-9"} placeholder="Search vendors, offerings, notes…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <select value={filter} onChange={(e) => setFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+          <option value="all">All statuses</option>
+          {P_ORDER.map((s) => <option key={s} value={s}>{P_STATUS[s].label}</option>)}
+        </select>
+        <button onClick={() => addNew()} className={BTN}><Plus size={14} /> Add vendor</button>
+      </div>
+      <p className="px-1 text-xs text-slate-400">Candidate vendors for upcoming seasons. Tags show who is already running a class in Fall 2026 or Winter 2027 (music is year-round). Vendor contact details you enter here are saved to the database, not the code.</p>
+      {inUseOnly.length > 0 && (
+        <div className={CARD + " p-4"}>
+          <p className="text-sm font-semibold text-slate-700">Running Fall 2026 / Winter 2027 classes, not on the candidate list</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {inUseOnly.map((n) => (
+              <button key={n} onClick={() => addNew(n)} title="Add to candidate list" className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300">
+                {n} <span className="text-slate-400">{[...usesOf(n, fall).map(() => "Fall"), ...usesOf(n, winter).map(() => "Winter")].filter((x, i, a) => a.indexOf(x) === i).join(" + ")}</span> <Plus size={11} className="text-indigo-500" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {rows.map((v) => {
+        const f = usesOf(v.name, fall), w = usesOf(v.name, winter), isOpen = open === v.id, st = P_STATUS[v.status] || P_STATUS.prospect;
+        return (
+          <div key={v.id} className={CARD + " p-4"}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-slate-800">{v.name}</span>
+              {v.website && <a href={v.website} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-indigo-600 hover:underline"><Globe size={12} /> {v.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>}
+              <select value={v.status} onChange={(e) => upd(v.id, { status: e.target.value })} className={`ml-auto rounded-lg px-2 py-1 text-xs font-medium ${st.cls}`}>{P_ORDER.map((s) => <option key={s} value={s}>{P_STATUS[s].label}</option>)}</select>
+              <button onClick={() => setOpen(isOpen ? null : v.id)} title="Edit" className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"><Pencil size={14} /></button>
+              <button onClick={() => rm(v.id)} title="Remove" className="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-500"><Trash2 size={14} /></button>
+            </div>
+            {(f.length > 0 || w.length > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {f.length > 0 && <><span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Fall 2026</span>{f.map((u, i) => chip(u, "f" + i, "bg-amber-50 text-amber-700"))}</>}
+                {w.length > 0 && <><span className="ml-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Winter 2027</span>{w.map((u, i) => chip(u, "w" + i, "bg-sky-50 text-sky-700"))}</>}
+              </div>
+            )}
+            {!isOpen && (v.offering || v.pricing || v.format || v.days || v.notes || v.contact) && (
+              <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[110px_1fr]">
+                {[["Offering", v.offering], ["Pricing", v.pricing], ["Format", v.format], ["Days", v.days], ["Contact", v.contact], ["Notes", v.notes]].filter(([, t]) => t).map(([l, t]) => (
+                  <Fragment key={l}><dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{l}</dt><dd className="text-slate-700">{t}</dd></Fragment>
+                ))}
+              </dl>
+            )}
+            {!isOpen && v.source && <p className="mt-2 text-[11px] text-slate-400">{v.source}</p>}
+            {isOpen && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <PVField onSet={upd} label="Name" k="name" v={v} /><PVField onSet={upd} label="Website" k="website" v={v} ph="https://" />
+                <PVField onSet={upd} label="Offering" k="offering" v={v} wide /><PVField onSet={upd} label="Pricing" k="pricing" v={v} /><PVField onSet={upd} label="Format / class size" k="format" v={v} />
+                <PVField onSet={upd} label="Days" k="days" v={v} /><PVField onSet={upd} label="Contact (name, email, phone)" k="contact" v={v} />
+                <PVField onSet={upd} label="Notes" k="notes" v={v} wide /><PVField onSet={upd} label="Source" k="source" v={v} wide />
+                <div className="col-span-2 text-right"><button onClick={() => setOpen(null)} className={BTN_GHOST}><Check size={14} /> Done</button></div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {rows.length === 0 && <p className="py-10 text-center text-slate-400">No vendors match.</p>}
     </div>
   );
 }
@@ -1795,7 +1968,7 @@ export default function EnrichmentBoard() {
     setNewSeasonName(null); setTab("plan");
   };
   const downloadBackup = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), editableSeasons: editableOf(data), activeSeasonId: data.activeSeasonId }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), editableSeasons: editableOf(data), activeSeasonId: data.activeSeasonId, potentialVendors: data.potentialVendors }, null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `enrichment-board-backup-${new Date().toLocaleDateString("en-CA")}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -1936,7 +2109,7 @@ export default function EnrichmentBoard() {
             {tab === "dates" && <DatesView season={season} />}
             {tab === "rooms" && <RoomsView classes={classes} rooms={season.rooms || []} relevantRooms={season.relevantRooms || []} onRooms={setSeasonRooms} onRename={renameRoom} onRelevant={setRelevantRooms} seasonName={season.name} canEdit />}
             {tab === "insights" && <CoveragePanel classes={classes} />}
-            {tab === "vendors" && <VendorsView classes={classes} onClassVendors={setClassVendors} onEdit={setForm} />}
+            {tab === "vendors" && <VendorsView classes={classes} onClassVendors={setClassVendors} onEdit={setForm} seasons={data.seasons} potential={data.potentialVendors || []} onPotential={(list) => setData((d) => ({ ...d, potentialVendors: list }))} />}
             {tab === "chaperones" && <ChaperonesView classes={classes} seasonName={season.name} />}
             {tab === "feedback" && <FeedbackView />}
             {tab === "season" && <SeasonView classes={classes} />}
